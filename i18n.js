@@ -5,7 +5,7 @@
   const dict = {
     ja: {
       'doc.title': 'ぱっぷすラボ — PAPS-Lab',
-      'doc.description': 'ぱっぷすラボ (PAPS-Lab) は、特定非営利活動法人ぱっぷす (PAPS) の支援活動から生まれたツール・Web サービスを公開する場です。Paprika・PAssist・netscan・Pipeline・whenly・短縮URL/QR・セキュファイル便・payroll-api を公開中。',
+      'doc.description': 'ぱっぷすラボ (PAPS-Lab) は、特定非営利活動法人ぱっぷす (PAPS) の支援活動から生まれたツール・Web サービスを公開する場です。Paprika・PAssist・netscan・Pipeline・whenly・短縮URL/QR・セキュファイル便・payroll-api・Pinion を公開中。',
 
       'nav.brand': 'ぱっぷすラボ',
       'nav.projects': 'プロジェクト',
@@ -85,6 +85,13 @@
       'payroll.feat2': '2016 年以降の過去月を指定して当時の料率で計算',
       'payroll.feat3': '無料・登録不要 / API・MCP から呼び出し可能',
 
+      'pinion.sub': 'ピニオン',
+      'pinion.tag': 'オブジェクトストレージ / S3 互換',
+      'pinion.desc': '<strong>Amazon S3 および MinIO と互換</strong>のオブジェクトストレージを、1 つのバイナリで。サーバー 1 台から始められて、必要に応じてイレイジャーコーディングで分散構成に拡張できます。Object Lock・バージョン管理・暗号化・レプリケーション・IAM・イベント通知までひと通り揃っています。',
+      'pinion.feat1': '1 バイナリで動く・MinIO からそのまま移行可能',
+      'pinion.feat2': 'Object Lock / バージョン管理 / ゴミ箱でデータを守る',
+      'pinion.feat3': '分散構成はイレイジャーコーディングで自動修復',
+
       'common.cta.site': 'サイトを開く',
 
       'paps.title': '運営団体 — <span class="accent">特定非営利活動法人ぱっぷす</span>',
@@ -112,7 +119,7 @@
 
     en: {
       'doc.title': 'PAPS-Lab — Tools from the front line of survivor support',
-      'doc.description': 'PAPS-Lab open-sources tools and web services born out of the support work of PAPS, a Japanese non-profit. Currently publishing Paprika, PAssist, netscan, Pipeline, whenly, a URL shortener + QR, Secufile-bin, and payroll-api.',
+      'doc.description': 'PAPS-Lab open-sources tools and web services born out of the support work of PAPS, a Japanese non-profit. Currently publishing Paprika, PAssist, netscan, Pipeline, whenly, a URL shortener + QR, Secufile-bin, payroll-api, and Pinion.',
 
       'nav.brand': 'PAPS-Lab',
       'nav.projects': 'Projects',
@@ -191,6 +198,13 @@
       'payroll.feat1': 'Combined social-insurance + tax calculation, with employer contribution shown',
       'payroll.feat2': 'Pick any month since 2016 to compute at that month&rsquo;s official rates',
       'payroll.feat3': 'Free, no sign-up; callable from your code or AI assistant via API / MCP',
+
+      'pinion.sub': 'Pinion',
+      'pinion.tag': 'Object storage / S3-compatible',
+      'pinion.desc': 'An <strong>S3- and MinIO-compatible</strong> object storage, delivered as a single binary. Start with one server and scale to a distributed cluster when you need it, with erasure coding to self-heal corrupted data. Object Lock, versioning, encryption, replication, IAM, and event notifications come built in.',
+      'pinion.feat1': 'One binary, drop-in replacement for MinIO',
+      'pinion.feat2': 'Object Lock, versioning, and trash keep data safe',
+      'pinion.feat3': 'Erasure-coded distributed cluster with self-healing',
 
       'common.cta.site': 'Visit site',
 
