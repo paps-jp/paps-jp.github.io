@@ -47,6 +47,12 @@ code{background:#eef3f4;border-radius:5px;padding:1px 5px}
 .hero .privacy b{font-weight:800}
 .card.priv{border:2px solid var(--teal);background:var(--teal-ll)}
 .card.priv h4{color:var(--teal-d)}
+.glance{padding:34px 0 10px}
+.glance .gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.glance .gl .card{padding:16px 18px}
+.glance .gl h4{margin:0 0 6px;font-size:15px;color:var(--teal-d)}
+.glance .gl ul{margin:0;padding-left:1.1em;font-size:14px;line-height:1.75}
+.glance .gl .card.em{border:2px solid var(--coral,#d97a5c)}
 
 /* hero */
 .hero{background:linear-gradient(160deg,#00807f 0%,#009B9A 55%,#2fb5b4 100%);color:#fff;padding:64px 0 54px}
@@ -204,6 +210,46 @@ footer a{color:var(--mut)}
   </div>
 </header>
 
+<!-- ====================== At a glance ====================== -->
+<section class="glance" id="glance" aria-label="At a glance">
+  <div class="wrap">
+    <h2 style="font-size:20px;margin:0 0 12px">At a glance</h2>
+    <div class="gl">
+      <div class="card"><h4>How people use it</h4><ul>
+        <li>Open <a href="https://hotline.paps.jp/">hotline.paps.jp</a> in a browser (usually on a phone) and tap "Start chat". The service is in Japanese.</li>
+        <li>No name or sign-up needed. Free.</li>
+        <li>Voice input is available. Screenshots and photos of documents can be sent (sexual images should not be sent, or should be blacked out).</li>
+        <li>A "Close now" button leaves the page at any time.</li>
+      </ul></div>
+      <div class="card"><h4>Hand-off to staff</h4><ul>
+        <li>When someone writes that they want to talk to a person, ask for a takedown, or have an interview, the AI shows the "Talk to staff" button. They send a name (a nickname is fine) and an email address, and staff contact them.</li>
+        <li>Consultations flagged for immediate danger or suicidal feelings are brought to staff's attention.</li>
+        <li>When staff need to act (accompanying, negotiating), it starts with an interview.</li>
+        <li>Staff can take over from the screen at any time; the AI stops when they do.</li>
+      </ul></div>
+      <div class="card"><h4>Hours</h4><ul>
+        <li>AI: replies 24 hours a day.</li>
+        <li>Staff: weekdays 10:00–17:00 (JST). Messages written outside these hours are answered by staff during hours.</li>
+        <li>In soft launch since 2026-12-19.</li>
+      </ul></div>
+      <div class="card em"><h4>In an emergency (Japan)</h4><ul>
+        <li>Immediate danger: <b>110</b> (police)</li>
+        <li>Injury or sudden illness: <b>119</b></li>
+        <li>Strong suicidal feelings: Yorisoi Hotline <b>0120-279-338</b> (24 hours)</li>
+        <li>Under 18 and in danger at home or elsewhere: child guidance center <b>189</b></li>
+        <li>If chat is hard: PAPS by phone, 050-3177-5432</li>
+      </ul></div>
+      <div class="card priv"><h4>Privacy</h4><ul>
+        <li>Anonymous. Only PAPS staff read what is written.</li>
+        <li>Consultations are not used to train the AI vendors' models.</li>
+        <li>Contact details are masked before anything goes to an external AI, and images are blacked out locally before they are read.</li>
+        <li>Consultation records stay only on a server PAPS manages (<a href="#privacy">details</a>).</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+
 <main>
 
 <!-- ====================== Overview ====================== -->
@@ -334,7 +380,15 @@ footer a{color:var(--mut)}
         <tr><td>Claude Code (development)</td><td>Used within a Claude Ultra plan (flat rate). Additional usage this month: $18.67</td><td class="n">Ultra plan monthly fee<br>+ about $19</td></tr>
       </tbody>
     </table>
-    <p class="note">Labor counts the 15 minutes before each message to Claude Code as working time, without double-counting overlaps (about 150 hours with 10 minutes, about 230 hours with 20). It excludes time spent editing knowledge in the staff UI and time spent only reading replies. API cost excludes Moderation (free) and the 3 days before logging began.</p>
+    <h4>How labor cost was counted</h4>
+    <p>Labor is counted as <b>hours involved × ¥1,500 per hour</b>.</p>
+    <ul>
+      <li><b>¥1,500 per hour:</b> the hourly rate used for PAPS staff time. It is separate from the outside engineer rate used in the "conventional project" estimate above (¥800,000 per person-month).</li>
+      <li><b>What staff did:</b> no coding. They set direction and standards, reviewed and chose among the AI's proposals, wrote knowledge, ran test consultations, and decided what to publish.</li>
+      <li><b>How hours were counted:</b> the only record is the timestamps of messages sent to the development AI (Claude Code). Each message counts the preceding 15 minutes as working time, with overlaps counted once. About 1,600 messages over 27 days come to about 200 hours.</li>
+      <li><b>Range:</b> 10 minutes per message gives about 150 hours (about ¥230,000); 20 minutes gives about 230 hours (about ¥350,000).</li>
+    </ul>
+    <p class="note">Labor excludes time spent editing knowledge in the staff UI and time spent only reading replies. API cost excludes Moderation (free) and the 3 days before logging began.</p>
   </div>
 </section>
 

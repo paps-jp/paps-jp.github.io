@@ -47,6 +47,12 @@ code{background:#eef3f4;border-radius:5px;padding:1px 5px}
 .hero .privacy b{font-weight:800}
 .card.priv{border:2px solid var(--teal);background:var(--teal-ll)}
 .card.priv h4{color:var(--teal-d)}
+.glance{padding:34px 0 10px}
+.glance .gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.glance .gl .card{padding:16px 18px}
+.glance .gl h4{margin:0 0 6px;font-size:15px;color:var(--teal-d)}
+.glance .gl ul{margin:0;padding-left:1.1em;font-size:14px;line-height:1.75}
+.glance .gl .card.em{border:2px solid var(--coral,#d97a5c)}
 
 /* hero */
 .hero{background:linear-gradient(160deg,#00807f 0%,#009B9A 55%,#2fb5b4 100%);color:#fff;padding:64px 0 54px}
@@ -204,6 +210,46 @@ footer a{color:var(--mut)}
   </div>
 </header>
 
+<!-- ====================== 要点 ====================== -->
+<section class="glance" id="glance" aria-label="要点">
+  <div class="wrap">
+    <h2 style="font-size:20px;margin:0 0 12px">要点</h2>
+    <div class="gl">
+      <div class="card"><h4>相談者の使い方</h4><ul>
+        <li>スマートフォンなどのブラウザで <a href="https://hotline.paps.jp/">hotline.paps.jp</a> を開き、「チャットをはじめる」を押す。</li>
+        <li>名前・登録は要らない。無料。</li>
+        <li>声でも書ける。スクリーンショットや書類の写真も送れる（性的な写真は送らないか、塗りつぶす）。</li>
+        <li>「すぐに閉じる」で、いつでもページから離れられる。</li>
+      </ul></div>
+      <div class="card"><h4>スタッフへの引き継ぎ</h4><ul>
+        <li>「人と話したい」「削除を頼みたい」「面談を受けたい」と書くと、AI が「スタッフに相談する」を案内する。お名前（ニックネームでよい）とメールアドレスを送ると、スタッフから連絡する。</li>
+        <li>身の危険・死にたい気持ちの印が付いた相談は、職員に知らせる。</li>
+        <li>同行・交渉など、スタッフが動くときは面談から。</li>
+        <li>職員はいつでも画面から引き継げる。引き継ぐと AI は止まる。</li>
+      </ul></div>
+      <div class="card"><h4>対応時間</h4><ul>
+        <li>AI：24 時間お返事する。</li>
+        <li>スタッフの受付：平日 10:00〜17:00。時間外に書いたことには、受付時間にスタッフが返事をする。</li>
+        <li>2026-12-19 から試運転中。</li>
+      </ul></div>
+      <div class="card em"><h4>緊急のとき</h4><ul>
+        <li>いま身の危険があるとき：<b>110 番</b></li>
+        <li>けが・急な体調の変化：<b>119 番</b></li>
+        <li>死にたい気持ちが強いとき：よりそいホットライン <b>0120-279-338</b>（24 時間）</li>
+        <li>18 歳未満で、家などで危険があるとき：児童相談所 <b>189</b></li>
+        <li>チャットでは伝えにくいとき：ぱっぷすの電話 050-3177-5432</li>
+      </ul></div>
+      <div class="card priv"><h4>プライバシー</h4><ul>
+        <li>匿名で相談できる。書いたことは、ぱっぷすのスタッフだけが読む。</li>
+        <li>相談の内容は、AI の会社のモデルの学習に使われない。</li>
+        <li>外部の AI に送る前に連絡先などを伏せ、画像は手元で塗ってから読む。</li>
+        <li>相談の記録は、ぱっぷすが管理するサーバーにだけ置く（<a href="#privacy">くわしく</a>）。</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+
 <main>
 
 <!-- ====================== 概要 ====================== -->
@@ -334,7 +380,15 @@ footer a{color:var(--mut)}
         <tr><td>Claude Code（開発）</td><td>Claude の Ultra プラン（定額）の範囲で使った。今月の追加の利用は 18.67 ドル</td><td class="n">Ultra プランの月額<br>+ 約 19 ドル</td></tr>
       </tbody>
     </table>
-    <p class="note">人件費は、Claude Code に書き込んだ時刻の前 15 分を作業の時間として重ねずに足したものです（前 10 分なら約 150 時間、前 20 分なら約 230 時間）。職員の画面で知識を直した時間や、返信を読んだだけの時間は入っていません。API の費用は、Moderation（無料）と、記録を始める前の 3 日分を含みません。</p>
+    <h4>人件費の計上方法</h4>
+    <p>人件費は、<b>関わった時間 × 時給 1,500 円</b>で計上しました。</p>
+    <ul>
+      <li><b>時給 1,500 円：</b>ぱっぷすのスタッフが関わった時間の単価です。上の「通常の開発」の見積もりで使った、外部のエンジニアに頼むときの単価（1 人月 80 万円）とは別のものです。</li>
+      <li><b>スタッフがしたこと：</b>コードは書いていません。方針と基準を決める、AI の出した案を確かめて選ぶ、知識を書く、試しの相談をする、公開を決める、の 5 つです。</li>
+      <li><b>関わった時間の数え方：</b>記録に残っているのは、開発の AI（Claude Code）への書き込みの時刻だけです。書き込みのたびに、その前の 15 分を作業していた時間とみなし、重なった分は 1 回だけ数えて足しました。27 日間で約 1,600 回の書き込みから、約 200 時間になりました。</li>
+      <li><b>幅：</b>みなす時間を前 10 分にすると約 150 時間（約 23 万円）、前 20 分にすると約 230 時間（約 35 万円）です。</li>
+    </ul>
+    <p class="note">人件費には、職員の画面で知識を直した時間や、返信を読んだだけの時間は入っていません。API の費用は、Moderation（無料）と、記録を始める前の 3 日分を含みません。</p>
   </div>
 </section>
 
