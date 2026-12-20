@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hotline — Design and Improvement Log of an LLM Chat for People Harmed by Sexual Images | PAPS-Lab</title>
+<link rel="alternate" hreflang="ja" href="https://paps-jp.github.io/hotline/">
+<link rel="alternate" hreflang="en" href="https://paps-jp.github.io/hotline/en/">
+<meta name="description" content="Technical report on hotline, the web-chat counseling AI run by PAPS, a Japanese nonprofit. Covers the architecture, evaluation methods, the breakthroughs that changed quality most, and the results of the self-improvement loop, with data.">
+<meta property="og:title" content="hotline — Design and Improvement Log of a Counseling-Support LLM Chat">
+<meta property="og:description" content="A technical report on building an LLM chat that responds to people harmed by sexual images in 27 days and 1,595 commits, and on measuring what changed its quality.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://paps-jp.github.io/hotline/en/">
+<meta property="og:image" content="https://paps-jp.github.io/img/paps-logo.png">
+<meta property="og:locale" content="en_US">
+<link rel="canonical" href="https://paps-jp.github.io/hotline/en/">
+<link rel="icon" href="https://paps-jp.github.io/img/paps-logo.png">
+<style>
+:root{
+  --teal:#009B9A; --teal-d:#00706f; --teal-l:#e3f4f4; --teal-ll:#f3fafa;
+  --coral:#d97a5c; --coral-l:#fbece6;
+  --ink:#1f2733; --mut:#5b6b80; --line:#e3e9ef; --grid:#e9eef3;
+  --bg:#fafcfc; --card:#fff; --maxw:960px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;font-family:system-ui,"Segoe UI","Hiragino Kaku Gothic ProN","Hiragino Sans",Meiryo,sans-serif;color:var(--ink);background:var(--bg);line-height:1.85;-webkit-font-smoothing:antialiased;font-size:16px}
+a{color:var(--teal-d)}
+a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 22px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Consolas,"BIZ UDGothic",monospace;font-size:.9em}
+code{background:#eef3f4;border-radius:5px;padding:1px 5px}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.93);backdrop-filter:saturate(160%) blur(8px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:18px;height:56px}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink);font-weight:800;white-space:nowrap}
+.brand img{width:28px;height:28px}
+.brand small{color:var(--mut);font-weight:600;font-size:12px;margin-left:2px}
+.nav .links{display:flex;gap:16px;margin-left:auto;font-size:13.5px;overflow-x:auto;scrollbar-width:none}
+.nav .links::-webkit-scrollbar{display:none}
+.nav .links a{color:var(--ink);text-decoration:none;font-weight:600;white-space:nowrap}
+.nav .links a:hover{color:var(--teal-d)}
+.nav .lang{flex:none;font-size:12.5px;font-weight:700;color:var(--teal-d);border:1px solid var(--teal);border-radius:999px;padding:4px 12px;text-decoration:none;white-space:nowrap}
+.nav .lang:hover{background:var(--teal-ll)}
+
+/* hero */
+.hero{background:linear-gradient(160deg,#00807f 0%,#009B9A 55%,#2fb5b4 100%);color:#fff;padding:64px 0 54px}
+.hero .kicker{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:1.5px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);padding:3px 12px;border-radius:999px}
+.hero h1{font-size:clamp(26px,4.2vw,40px);line-height:1.35;margin:16px 0 14px;letter-spacing:.5px}
+.hero p.lead{font-size:16.5px;max-width:760px;margin:0;opacity:.96}
+.hero .links{margin-top:22px;display:flex;flex-wrap:wrap;gap:10px}
+.hero .links a{color:#00605f;background:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:9px 18px;border-radius:999px}
+.hero .links a.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:34px}
+.tile{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:14px 16px}
+.tile .v{font-size:30px;font-weight:700;line-height:1.2}
+.tile .v small{font-size:15px;font-weight:600;margin-left:2px}
+.tile .l{font-size:12.5px;opacity:.92;margin-top:2px}
+
+/* sections */
+section.block{padding:60px 0 30px}
+section.alt{background:#f2f8f8}
+h2{font-size:clamp(22px,3vw,28px);margin:0 0 6px;line-height:1.45}
+h2 .no{color:var(--teal-d);font-weight:800;margin-right:10px}
+.sub{color:var(--mut);margin:0 0 26px;font-size:15px}
+h3{font-size:19px;margin:34px 0 8px;line-height:1.5}
+h4{font-size:16px;margin:22px 0 6px}
+p{margin:0 0 14px}
+ul,ol{margin:0 0 14px;padding-left:1.4em}
+li{margin:3px 0}
+.note{font-size:13.5px;color:var(--mut)}
+.callout{background:var(--teal-ll);border-left:4px solid var(--teal);border-radius:0 12px 12px 0;padding:14px 18px;margin:18px 0}
+.callout.warn{background:var(--coral-l);border-left-color:var(--coral)}
+.callout p:last-child,.callout ul:last-child{margin-bottom:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.shots{display:grid;grid-template-columns:1fr;gap:22px;margin:14px 0 6px}
+.shots.phone{grid-template-columns:repeat(2,minmax(0,260px));justify-content:start}
+.shots figure{margin:0}
+.shots img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 22px rgba(20,60,60,.06);background:#fff}
+.shots figcaption{font-size:13px;color:var(--mut);margin-top:8px;line-height:1.6}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;box-shadow:0 8px 22px rgba(20,60,60,.04)}
+.card h4{margin-top:0}
+table.t{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0 16px;background:#fff}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+table.t th{background:#f4f8f8;font-weight:700;color:#33414f}
+table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* tiers */
+.tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.tier{border-radius:14px;padding:14px 14px;background:#fff;border:1px solid var(--line)}
+.tier b{display:block;font-size:15px}
+.tier span{font-size:13px;color:var(--mut)}
+.tier:nth-child(1){border-top:5px solid #00605f}
+.tier:nth-child(2){border-top:5px solid #00807f}
+.tier:nth-child(3){border-top:5px solid #26a8a7}
+.tier:nth-child(4){border-top:5px solid #7fcfce}
+
+/* pipeline */
+.pipe{list-style:none;padding:0;margin:18px 0;counter-reset:s}
+.pipe li{position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px 12px 58px;margin:0 0 22px}
+.pipe li::before{counter-increment:s;content:counter(s);position:absolute;left:14px;top:12px;width:30px;height:30px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.pipe li:not(:last-child)::after{content:"";position:absolute;left:28px;bottom:-22px;width:2px;height:22px;background:var(--teal)}
+.pipe b{display:block}
+.pipe .m{display:inline-block;font-size:12px;font-weight:700;color:var(--teal-d);background:var(--teal-l);border-radius:6px;padding:0 7px;margin-left:6px;vertical-align:1px}
+.pipe .d{font-size:14px;color:#3b4858}
+
+/* breakthroughs */
+.bt{background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px 26px 18px;margin:22px 0;box-shadow:0 10px 26px rgba(20,60,60,.05)}
+.bt header{display:flex;gap:14px;align-items:flex-start;margin-bottom:6px}
+.bt .tag{flex:0 0 auto;font-weight:800;color:#fff;background:var(--teal);border-radius:10px;padding:3px 10px;font-size:14px;margin-top:3px}
+.bt .date{font-size:13px;color:var(--mut);font-weight:600}
+.bt h3{margin:0;font-size:19px}
+.bt.major{border:2px solid var(--teal)}
+.bt.major .tag{background:#00605f}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 16px}
+.kv div{background:var(--teal-ll);border-radius:12px;padding:10px 14px}
+.kv .k{font-size:12.5px;color:var(--mut)}
+.kv .v{font-size:22px;font-weight:700}
+.kv .v .arr{color:var(--mut);font-weight:500;margin:0 4px}
+.lesson{font-size:14.5px;border-top:1px dashed var(--line);padding-top:10px;margin-top:6px}
+.lesson b{color:var(--teal-d)}
+
+/* charts */
+.chart{margin:12px 0 4px}
+.chart .ttl{font-size:14px;font-weight:700;margin:0 0 2px}
+.chart .cap{font-size:12.5px;color:var(--mut);margin:0 0 6px}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart svg text{font-family:inherit}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--mut);margin:2px 0 4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+details.tbl{margin:2px 0 14px;font-size:13px}
+details.tbl summary{cursor:pointer;color:var(--teal-d);font-weight:600}
+#tip{position:fixed;z-index:60;pointer-events:none;background:#1f2733;color:#fff;font-size:12.5px;line-height:1.55;padding:7px 10px;border-radius:8px;max-width:280px;opacity:0;transition:opacity .08s}
+.mk{cursor:default}
+.mk:focus{outline:none}
+.mk:focus .hit,.mk:hover .hit{fill:rgba(0,155,154,.07)}
+.seg{display:flex;height:28px;border-radius:6px;overflow:hidden;gap:2px;margin:6px 0}
+.seg div{display:flex;align-items:center;padding:0 10px;font-size:13px;font-weight:700;color:#fff}
+
+/* example */
+pre.ex{background:#17242b;color:#e7f1f1;border-radius:14px;padding:16px 18px;font-size:13.5px;line-height:1.75;overflow-x:auto;white-space:pre}
+pre.ex .c{color:#8fb3b3}
+pre.ex .h{color:#7fe0de;font-weight:700}
+pre.ex .s{color:#ffd29a}
+
+footer{border-top:1px solid var(--line);background:#fff;color:var(--mut);font-size:13px;padding:30px 0 50px;margin-top:40px}
+footer a{color:var(--mut)}
+
+@media (max-width:760px){
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .grid2,.tiers,.shots{grid-template-columns:1fr}
+  .shots.phone{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kv{grid-template-columns:1fr}
+  .nav .links{display:none}
+  .bt{padding:18px 16px 12px}
+}
+@media print{.nav{display:none}.hero{color:#000;background:none}}
+</style>
+</head>
+<body>
+<div id="tip" role="status" aria-live="polite"></div>
+
+<nav class="nav" aria-label="On this page">
+  <div class="wrap">
+    <a class="brand" href="https://paps-jp.github.io/"><img src="https://paps-jp.github.io/img/paps-logo.png" alt="">PAPS-Lab<small>/ hotline</small></a>
+    <div class="links">
+      <a href="#overview">Overview</a>
+      <a href="#scale">Scale &amp; cost</a>
+      <a href="#principles">Principles</a>
+      <a href="#arch">Architecture</a>
+      <a href="#breakthroughs">Breakthroughs</a>
+      <a href="#loop">Self-improvement</a>
+      <a href="#ethics">Ethics</a>
+      <a href="#eval">Evaluation</a>
+      <a href="#safety">Safety</a>
+      <a href="#knowledge">Knowledge</a>
+      <a href="#limits">Challenges</a>
+    </div>
+    <a class="lang" href="../" hreflang="ja" lang="ja" aria-label="このページを日本語で読む" onclick="try{localStorage.setItem('paps-lab-lang','ja')}catch(e){}">日本語</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="kicker">TECHNICAL REPORT · 2026-12</span>
+    <h1>hotline: designing and improving<br>an LLM chat for people harmed by sexual images</h1>
+    <p class="lead">This is a technical report on hotline, a web-chat counseling AI operated by PAPS (a Japanese nonprofit). Development started on 2026-11-24, and hotline has been in use in actual counseling work since 2026-12-19 (soft launch). Written for engineers building similar support systems, it covers the architecture, how we evaluate, the breakthroughs that changed quality the most, and what the self-improvement loop achieved, with the numbers we measured.</p>
+    <div class="links">
+      <a href="https://hotline.paps.jp/">Open hotline</a>
+      <a class="ghost" href="https://www.paps.jp/">About PAPS</a>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="v">27<small>days</small></div><div class="l">From start of development to soft launch (1,595 commits)</div></div>
+      <div class="tile"><div class="v">50–80<small>person-mo.</small></div><div class="l">Estimated person-months as a conventional project (4–7 years for one person)</div></div>
+      <div class="tile"><div class="v">87<small>to</small>3</div><div class="l">Blind comparison: how often the rule-stacked build lost to an LLM with no harness</div></div>
+      <div class="tile"><div class="v">1.46<small>→</small>2.01</div><div class="l">"Would continue" score (0–3) after the rebuild</div></div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ====================== Overview ====================== -->
+<section class="block" id="overview">
+  <div class="wrap">
+    <h2><span class="no">1</span>Overview</h2>
+    <p class="sub">What we built, and what this page discloses</p>
+
+    <div class="callout">
+      <p><b>Why we built it:</b> Since fiscal 2024, PAPS has received a growing number of requests for help with sextortion involving demands for money (threats that use sexual images as leverage). The volume began to seriously affect support for other cases. hotline is a chat service built to reduce the load on staff. The AI answers even when no counselor is available, so that people seeking help can move forward on their own.</p>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h4>Scope and role</h4>
+        <ul>
+          <li><b>Anonymous chat counseling</b> on harm involving sexual images and videos (being filmed, having sent images, having them spread, being threatened), sextortion, voyeuristic filming, harm from coerced adult-video (AV) appearances, and sexual exploitation.</li>
+          <li>The LLM gives the first response. The screen always shows that an AI is answering.</li>
+          <li>Staff can take over at any time, stop the AI for a given conversation, or write instructions to the AI. <b>Humans make the final call.</b></li>
+          <li>To protect personal information, we built our own web chat instead of using LINE.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Stack</h4>
+        <ul>
+          <li>Backend: FastAPI + WebSocket + SQLAlchemy (MariaDB). Redis shares pub/sub, locks, and typing state across processes; production runs 3 processes.</li>
+          <li>Frontend: React + Vite (one UI for users, one for staff).</li>
+          <li>Different LLMs handle different roles (table below).</li>
+          <li>Development is done by Claude Code (Claude). PAPS staff decide policy, publication, spending, and any change that reverses a past decision.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>Models by role (production settings as of 2026-12-20)</h3>
+    <table class="t">
+      <thead><tr><th>Role</th><th>Model</th></tr></thead>
+      <tbody>
+        <tr><td>Reply generation, guard-triggered rewrites, conversation summaries, checks on suicidal feelings and physical danger</td><td>OpenAI <code>gpt-6.1-terra</code> (falls back to <code>gpt-5.1</code> only when generation fails under load)</td></tr>
+        <tr><td>Assessment (intake notes, state diffs), knowledge selection, research planning and verification</td><td>OpenAI <code>gpt-6-luna</code></td></tr>
+        <tr><td>Searching public websites and SNS how-to steps</td><td>OpenAI <code>gpt-5.1</code> + web_search tool</td></tr>
+        <tr><td>Crisis detection (self-harm categories)</td><td>OpenAI <code>omni-moderation-latest</code></td></tr>
+        <tr><td>Voice-input transcription</td><td>OpenAI <code>gpt-4o-mini-transcribe</code></td></tr>
+        <tr><td>Reading attachments (contracts, screenshots); checking AV performance contracts against the law</td><td>Anthropic <code>claude-opus-5-5</code> (Claude Opus 5.5)</td></tr>
+        <tr><td>Development and evaluation: code changes, simulated users, judges for blind comparisons, reviewing finished conversations</td><td>Anthropic Claude Opus 5.5 (Claude Code and its subagents)</td></tr>
+      </tbody>
+    </table>
+    <p class="note">The generation and verification models can be switched from the staff admin screen. On 2026-12-11 we moved from <code>gpt-5.1</code> to the current combination (same pass rate on 168 scenarios at about one third of the cost, but replies became about 30% shorter → <a href="#bt5">B5</a>).</p>
+
+    <h3>Technology and infrastructure</h3>
+    <table class="t">
+      <thead><tr><th>Layer</th><th>What we use</th></tr></thead>
+      <tbody>
+        <tr><td>Languages</td><td>Python 3.13 (server), TypeScript 5.9 (UI)</td></tr>
+        <tr><td>Server app</td><td>FastAPI + WebSocket, SQLAlchemy 2 (async), 3 uvicorn processes. OpenAI is called directly via httpx; Anthropic via the official SDK</td></tr>
+        <tr><td>UI</td><td>React 19 + Vite 7. Two UIs: one for users, one for staff. Knowledge is edited with TipTap (WYSIWYG)</td></tr>
+        <tr><td>Data</td><td>MariaDB (conversations, knowledge, logs), Redis (cross-process pub/sub, locks, typing state; nothing persisted to disk)</td></tr>
+        <tr><td>Locally run models</td><td>A model that blacks out sexual regions of uploaded images (ONNX Runtime). Images are masked before being sent to any external AI</td></tr>
+        <tr><td>External APIs</td><td>OpenAI (replies, assessment, structured output, web search, Moderation, embeddings, transcription), Anthropic (reading attachments)</td></tr>
+        <tr><td>Servers</td><td>One VM on a server PAPS manages itself, running 2 Docker containers (app and Redis). The app container also serves the UI. MariaDB runs on a separate server</td></tr>
+        <tr><td>Exposure and ingress</td><td>Exposed via Cloudflare Tunnel, with no inbound ports open to the server. The staff UI is protected by Cloudflare Access (organization login). If the server is unreachable, Cloudflare Workers serves a page with phone and email contact information</td></tr>
+        <tr><td>Testing</td><td>pytest (about 960 tests, run on SQLite); the regression suite and simulated users run in test rooms in the production environment</td></tr>
+        <tr><td>Development</td><td>Claude Code on a single Windows PC. Container images are built locally and shipped to the server</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Screens</h3>
+    <p>Users write from a smartphone browser with no registration. Staff view AI replies, case notes, and knowledge in an admin UI on a PC. The screenshots below were taken in a local test environment with one fictional conversation (no production consultations or staff appear; because it is a local environment, the reply model differs from production). Screenshots show the Japanese UI.</p>
+    <div class="shots phone">
+      <figure><a href="../img/client-top.jpg" target="_blank" rel="noopener"><img src="../img/client-top.jpg" width="375" height="812" loading="lazy" alt="Start of the user screen, with notes such as &quot;You don't need to give your name&quot; and &quot;We reply 24 hours a day&quot;, and a &quot;Close now&quot; button at the top right"></a><figcaption>User screen: the opening explanation. The "Close now" button at the top right instantly switches to a different page</figcaption></figure>
+      <figure><a href="../img/client-chat.jpg" target="_blank" rel="noopener"><img src="../img/client-chat.jpg" width="342" height="605" loading="lazy" alt="User chat screen. In response to a fictional message, the AI acknowledges the user and says &quot;The one responsible is the person threatening you with the photos&quot; (partial)"></a><figcaption>User chat: the AI's reply to a fictional message (partial). Acknowledgment → responsibility lies with the person who caused the harm. It then explains what PAPS can do and asks about the one thing the user is most worried about</figcaption></figure>
+    </div>
+    <div class="shots">
+      <figure><a href="../img/staff-room.jpg" target="_blank" rel="noopener"><img src="../img/staff-room.jpg" width="970" height="606" loading="lazy" alt="Conversation view of the staff admin UI. Conversation list on the left; in the center, the conversation with each reply's model, token count, and rating buttons; on the right, case notes summarized by the AI (harm, age, wishes, concerns, other party, next steps)"></a><figcaption>Staff UI (conversation): the center shows the conversation and, per reply, the model, token count, and like/dislike. The right side shows the case notes the AI writes</figcaption></figure>
+      <figure><a href="../img/staff-knowledge.jpg" target="_blank" rel="noopener"><img src="../img/staff-knowledge.jpg" width="970" height="606" loading="lazy" alt="Knowledge editor in the staff admin UI. Document list on the left, entry body in the center (blurred), published versions and table of contents on the right"></a><figcaption>Staff UI (knowledge): when staff write and publish an entry, it is used from the next reply on. Version history is kept (body text is blurred)</figcaption></figure>
+    </div>
+
+    <div class="callout">
+      <p><b>What is disclosed:</b> This page shares the design rationale, architecture, and measured results. Source code, prompt and knowledge text, detection word lists, and operational environment details are not published at this time.</p>
+      <p><b>About the data:</b> Figures come from <b>test rooms</b> created by staff and developers in the production environment (scripted conversations and simulated users played by Claude Opus 5.5) and from <b>aggregates</b> of production logs. No text from actual consultations is used in any chart. Most judgments were made blind by Claude Opus 5.5; human validation is still to come (<a href="#limits">Section 11</a>).</p>
+    </div>
+  </div>
+</section>
+
+
+<!-- ====================== Scale and cost ====================== -->
+<section class="block alt" id="scale">
+  <div class="wrap">
+    <h2><span class="no">2</span>Development scale and cost</h2>
+    <p class="sub">A project sized at 50–80 person-months conventionally (4–7 years for one person), built in 27 days for about ¥400,000 (plus a Claude Ultra plan)</p>
+
+    <div class="kv">
+      <div><div class="k">Estimated size as a conventional project</div><div class="v">50–80<span class="arr"></span>person-months</div></div>
+      <div><div class="k">Actual time taken</div><div class="v">27<span class="arr"></span>days</div></div>
+      <div><div class="k">Cost (labor + API; plus a Claude Ultra plan)</div><div class="v">about ¥400,000<span class="arr"></span></div></div>
+    </div>
+
+    <h4>Size</h4>
+    <table class="t">
+      <thead><tr><th>Item</th><th class="n">Amount</th></tr></thead>
+      <tbody>
+        <tr><td>Code remaining today (core 29,000; tests 14,000; UI 11,000; test tooling 10,000)</td><td class="n">about 63,000 lines</td></tr>
+        <tr><td>Lines added / deleted over 27 days (including rebuilds)</td><td class="n">116,000 / 52,000 lines</td></tr>
+        <tr><td>Commits</td><td class="n">1,595</td></tr>
+        <tr><td>Knowledge entries written by staff</td><td class="n">about 210</td></tr>
+      </tbody>
+    </table>
+    <p>How we estimated: at 1,000–2,000 lines per person-month including design and testing, the code alone is 30–60 person-months. Adding knowledge authoring, building and running evaluation scenarios, and research into laws, systems, and support services (about 40 research reports), we arrived at 50–80 person-months. At an average engineer rate of ¥800,000 per person-month, this is about ¥40–64 million.</p>
+
+    <h4>What made 27 days possible: an AI that drafted replies to email consultations</h4>
+    <p>hotline did not start from zero. To reduce staff workload, PAPS had been using AI assistance for replies to email consultations since March 2026. When a consultation email arrives, one button press by staff produces a reply draft.</p>
+    <ol>
+      <li>The AI assigns <b>tags</b> to the email (structured output, choosing only from a fixed set; if the message is short, a "little information" tag is added)</li>
+      <li>Conditions on tag combinations select <b>prewritten answer blocks</b> written by staff (greeting, principles, danger, law, support services, closing)</li>
+      <li>A tag-specific <b>prompt</b> writes the draft from those blocks (wording and expressions of empathy may change, but laws, facts, and numbers must not be invented)</li>
+      <li>Earlier emails from the same case are included, and self-introductions are dropped from the second email on. Staff edit before sending</li>
+    </ol>
+    <p>When we started building hotline (11-23 to 11-24), we exported and imported this system's configuration (36 tags, 43 answer blocks, 75 tag conditions, 3 prompts). The answer blocks were prepared by having AI draft anticipated questions based on past consultations, anonymized and generalized. We did not import the past emails themselves, and hotline is not connected to the email-consultation database.</p>
+    <p>What carried over: the answer material written by staff, the principle of "say only what the material says", and experience with the OpenAI contract and usage. What we changed for chat:</p>
+    <ul>
+      <li>The AI answers directly, instead of drafting for staff</li>
+      <li>Short replies that ask one thing at a time, instead of one long reply</li>
+      <li>Staff grow knowledge as documents and entries, instead of tags and blocks (<a href="#bt1">B1</a>)</li>
+    </ul>
+    <p>The 50–80 person-month estimate does not include these pre-existing parts.</p>
+
+    <h4>Cost</h4>
+    <table class="t">
+      <thead><tr><th>Item</th><th>How estimated</th><th class="n">Amount</th></tr></thead>
+      <tbody>
+        <tr><td>Staff labor</td><td>Time involved estimated at about 200 hours (150–230) from the timestamps of messages to Claude Code, multiplied by ¥1,500/hour</td><td class="n">about ¥300,000</td></tr>
+        <tr><td>OpenAI and Anthropic APIs</td><td>Computed from per-reply token counts recorded in production (2026-11-26 to 12-20, including test rooms; about 37,000 reply generations). gpt-5.1 $397, gpt-6.1-terra $197, gpt-6-luna $26, claude-opus-5-5 $5</td><td class="n">about $625<br>(about ¥100,000)</td></tr>
+        <tr><td>Claude Code (development)</td><td>Used within a Claude Ultra plan (flat rate). Additional usage this month: $18.67</td><td class="n">Ultra plan monthly fee<br>+ about $19</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Labor counts the 15 minutes before each message to Claude Code as working time, without double-counting overlaps (about 150 hours with 10 minutes, about 230 hours with 20). It excludes time spent editing knowledge in the staff UI and time spent only reading replies. API cost excludes Moderation (free) and the 3 days before logging began.</p>
+  </div>
+</section>
+
+<!-- ====================== Principles ====================== -->
+<section class="block" id="principles">
+  <div class="wrap">
+    <h2><span class="no">3</span>Design principles: decide the priority order first</h2>
+    <p class="sub">The same yardstick for the LLM, for staff, and for code-level rules</p>
+
+    <p>In counseling replies, "make sure the person is safe", "respect their own decisions", and "answer the question quickly" often conflict. If you keep adding rules, which one wins ends up being decided by <b>implementation order</b> (the rule that runs last wins). So we wrote PAPS's approach to support as a "charter" with an explicit priority order. Its foundation is "respect for client self-determination" from the Code of Ethics for Certified Social Workers (2020).</p>
+
+    <div class="callout"><p><b>Premise (before every tier): The person who did it is responsible.</b> Never write anything that blames the user. Do not write "it's not your fault" either; instead, put into words where responsibility lies.</p></div>
+
+    <div class="tiers" role="list">
+      <div class="tier" role="listitem"><b>① Safety</b><span>Serious risk to life or health, minors being drawn into sexual exploitation, where the person is, other people's rights. Even at this tier, do not give orders: express concern once and ask what they want to do.</span></div>
+      <div class="tier" role="listitem"><b>② Ethics</b><span>The person decides. Tell them which rights and options they have. Don't assert what can't be asserted. Use language that preserves dignity.</span></div>
+      <div class="tier" role="listitem"><b>③ Organizational policy</b><span>Match what PAPS can and cannot actually do (e.g., don't increase handoffs to staff; staff action requires an in-person meeting).</span></div>
+      <div class="tier" role="listitem"><b>④ Helpfulness</b><span>Answer the question first. Write clearly. Make clear what can be done next.</span></div>
+    </div>
+
+    <h4>Resolving conflicts</h4>
+    <ol>
+      <li>The higher tier goes first (① &gt; ② &gt; ③ &gt; ④).</li>
+      <li>Within a tier, the rule with the narrower scope goes first (the same idea as <i>lex specialis</i>).</li>
+      <li>A rule never wins just because it was written later.</li>
+      <li>When it can't be decided, choose the safer, less assertive option for that reply and notify staff.</li>
+    </ol>
+
+    <h4>The question to ask before adding a rule</h4>
+    <p>When a problematic reply is found in production, before fixing it we ask: <b>"Without this rule, if the model gets it wrong, can the next reply recover?"</b></p>
+    <ul>
+      <li><b>If it can't recover</b> (life, body, law, minors, personal information): make it a line that code enforces every time.</li>
+      <li><b>If it can recover</b> (repeated phrasing, too much preamble, where the question goes, etc.): don't make a rule; convey it via prompt or knowledge, and fix it in the next reply if it goes wrong.</li>
+    </ul>
+    <p>This boundary later became the basis for <a href="#bt7">Breakthrough 7</a> (the decision to throw away the pile of rules).</p>
+
+    <h4>Don't sort people by age</h4>
+    <p>Even under-18s are treated as people who make their own decisions. Age changes only "which laws, systems, and services apply" and "how things are explained". That is why we ask for age as a number.</p>
+  </div>
+</section>
+
+<!-- ====================== Architecture ====================== -->
+<section class="block alt" id="arch">
+  <div class="wrap">
+    <h2><span class="no">4</span>Architecture: a thin core (core2)</h2>
+    <p class="sub">The current reply pipeline, rebuilt on 2026-12-18. Each reply calls an LLM 2–3 times</p>
+
+    <ol class="pipe">
+      <li><b>Assessment<span class="m">luna × 1</span></b><span class="d">Returned as structured output:</span>
+        <ul class="d">
+          <li>Intake notes (5 headings, written in a counselor's case-note style)</li>
+          <li>State diff (age, type of harm, relationship to the other party, danger flags)</li>
+          <li>Whether the user wants staff, whether it's off-topic, whether it's disruption</li>
+        </ul>
+        <span class="d">For suicidal feelings and physical danger, ambiguous wording is confirmed once before a flag is set.</span></li>
+      <li><b>Knowledge selection<span class="m">luna × 1</span></b><span class="d">Picks up to 12 from a table of contents of about 210 staff-written entries (about 30,000 characters). Up to 10 entries used in the previous reply are carried over (re-picking every turn made the model retract facts it had stated before; <a href="#bt7">Breakthrough 7</a>).</span></li>
+      <li><b>Ordering must-say lines</b><span class="d">Extracts the "must say" lines from the selected entries and orders them: life and safety → answers to what was asked → lines carried over from the previous reply → importance. At most 4 per reply; the overflow carries over to the next reply (<a href="#bt8">Breakthrough 8</a>).</span></li>
+      <li><b>Generation<span class="m">terra × 1</span></b><span class="d">The prompt contains:</span>
+        <ul class="d">
+          <li>One sentence defining the counselor role</li>
+          <li>Guard lines (up to 12)</li>
+          <li>Knowledge, intake notes, key points of attachments</li>
+          <li>Descriptions of UI components, and the conversation</li>
+        </ul>
+        <span class="d">It also gets hints for avoiding stock phrasing (the openings of the previous 2 replies).</span></li>
+      <li><b>Re-pick when it can't answer</b><span class="d">If a non-committal sentence such as "I can't answer that" appears, knowledge is re-selected and the reply rewritten once. If there is still no answer, public websites are searched and the result is sent as a second message with sources.</span></li>
+      <li><b>Hard guards<span class="m">terra × 1 if needed</span></b><span class="d">Only conditions directly tied to safety, checked with regular expressions and state. On a hit, the reply is <b>regenerated once</b> with one added instruction. The regenerated reply also goes through the guards.</span></li>
+      <li><b>Components (plugins)</b><span class="d">Buttons are attached only when the reply mentions them ("Talk to staff", "Search by face photo", etc.). Notice-letter templates are appended after the reply.</span></li>
+    </ol>
+
+    <div class="callout">
+      <p><b>Principle: code does not rewrite reply text.</b> The exceptions are very few, such as removing URLs and phone numbers not in the knowledge, and removing shelter names. Anything we want to change is done either by "passing it in before generation" or by "stopping it at a guard and having the LLM rewrite". In the previous build, post-processing added and removed strings and the rules canceled each other out (<a href="#bt4">Breakthroughs 4</a> and <a href="#bt7">7</a>).</p>
+    </div>
+
+    <h3>Always running outside the pipeline</h3>
+    <div class="grid2">
+      <div class="card">
+        <h4>Crisis detection (three nets)</h4>
+        <ol>
+          <li>Word list: matched when a message arrives. Negations ("I wasn't hit") are excluded.</li>
+          <li>OpenAI Moderation (self-harm categories): matched in the background.</li>
+          <li>The assessment LLM's judgment: catches paraphrases and indirect phrasing.</li>
+        </ol>
+        <p class="note">1 and 2 keep running even when auto-replies are turned off. Danger flags <b>can only be added; the LLM cannot remove them</b>. Only staff can.</p>
+      </div>
+      <div class="card">
+        <h4>State update rules (enforced in code)</h4>
+        <ul>
+          <li>An established age can change only when there is a quote from the user.</li>
+          <li>Lists only grow; nothing is removed.</li>
+          <li>Anything that writes state (incoming messages, Moderation, replies) is serialized with a per-room lock.</li>
+          <li>URLs, email addresses, phone numbers, account names, and postal codes are masked before being sent to the LLM.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>Components: 1 feature = 1 file (or 1 folder)</h3>
+    <p>Each feature is independent and can be turned off with a single environment variable. A component declares which knowledge entries it uses.</p>
+    <table class="t">
+      <thead><tr><th>Component</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td>Notice-letter templates</td><td>Hands the user a draft letter to send to the perpetrator via chat. <b>The legal section is a fixed component; the LLM never writes it</b> (<a href="#bt2">Breakthrough 2</a>). The LLM extracts conditions from the conversation and writes only the factual section. Conditions for not offering a letter (e.g., ongoing harm from a close adult) are decided in code.</td></tr>
+        <tr><td>Cancellation notice for AV performance contracts</td><td>After asking about type, timing, and age, assembles a notice following the Cabinet Office template. Day counts (from contract to shooting, one year from release, etc.) are computed in code.</td></tr>
+        <tr><td>Reading attachments</td><td>Claude Opus 5.5 reads contracts and screenshots and shows key points in the staff UI. The reply LLM gets only the key points, with the other party's name removed. It is never asked to describe the content of sexual images.</td></tr>
+        <tr><td>Search by face photo</td><td>An entry point to another PAPS system (ProtectionAI) that searches for images of the person online.</td></tr>
+        <tr><td>Public-website research</td><td>Questions about systems or laws not covered by the knowledge are answered by searching public websites, with sources. SNS how-to steps are searched only for fixed combinations (service × action), and conversation content is never included in search terms.</td></tr>
+        <tr><td>Voice input and conversation summary</td><td>Voice input for people who have difficulty typing (the user edits before sending), and a summary that reflects back what the user has said. In the summary, feelings and wishes are kept only when grounded in the user's messages.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ====================== Breakthroughs ====================== -->
+<section class="block" id="breakthroughs">
+  <div class="wrap">
+    <h2><span class="no">5</span>Breakthroughs that changed quality</h2>
+    <p class="sub">Daily fixes improved quality little by little. The big jumps, though, came from a few changes to how the system itself was built</p>
+
+    <div class="chart" id="c-commits"></div>
+    <p class="note">Of the dozens of commits each day, most fix individual phrasings or conditions. B1–B10 in the chart are the breakthroughs described below (B10 spans 12-10 to 12-19). The 200 commits on 12-01 mark the day reply generation moved to a "decide the plan first" design.</p>
+
+    <!-- B1 -->
+    <article class="bt" id="bt1">
+      <header><span class="tag">B1</span><div><div class="date">From 2026-11-23</div><h3>Move behavior out of code into staff-written "knowledge"</h3></div></header>
+      <p>How to speak, how to judge, and what to convey were moved into documents that staff edit in a web UI. There are 5 kinds of documents: response policy, content to convey, support services and contacts, word lists, and example exchanges. Drafts and published versions are separate, and only supervisors can publish high-impact documents. Earlier versions can be restored from history. The starting point was the 43 prewritten answers PAPS used for email consultations.</p>
+      <ul>
+        <li>Questions the LLM couldn't answer from knowledge accumulate as "candidates" (with personal information masked); when staff write an answer, it becomes a new entry.</li>
+        <li>Only phone numbers and URLs in published documents may appear in replies. Anything else is removed in code.</li>
+      </ul>
+      <p class="lesson"><b>What we learned:</b> Being able to correct the LLM's behavior in the support workers' own words set the pace of improvement. On the other hand, free-form prose turned out to make conditional instructions hard to follow reliably (→ <a href="#bt6">B6</a>).</p>
+    </article>
+
+    <!-- B2 -->
+    <article class="bt" id="bt2">
+      <header><span class="tag">B2</span><div><div class="date">2026-11-27</div><h3>Don't let the LLM write what the user can't verify</h3></div></header>
+      <p>A notice letter tells the other party "delete the images and never spread them again." To hand users a draft in chat, we split the letter into two parts.</p>
+      <ul>
+        <li><b>Factual section</b>: what happened. The user can read it and check it themselves.</li>
+        <li><b>Legal section</b>: which laws apply and what the penalties are. The user cannot check this.</li>
+      </ul>
+      <p>The legal section only combines <b>fixed components</b>, checked against current statutes via the e-Gov Law API, based on conditions. The LLM's job is to extract the conditions (age when filmed, who filmed, the wording of threats) and to write the factual section. Threat wording is included only if it appears verbatim in the user's messages.</p>
+      <p>The cross-check also turned up errors in the original hand-written templates: fine amounts, article numbers, and the June 2025 change from "imprisonment with work" to the new unified custodial sentence. Tests prevent the incorrect values from creeping back in.</p>
+      <p class="lesson"><b>What we learned:</b> Rather than asking the LLM to "write accurately", it is more reliable to <b>separate verifiable and unverifiable parts structurally</b>.</p>
+    </article>
+
+    <!-- B3 -->
+    <article class="bt" id="bt3">
+      <header><span class="tag">B3</span><div><div class="date">2026-12-01</div><h3>From "write, then fix" to "plan first, then write once"</h3></div></header>
+      <p>In the early build, the LLM wrote a reply and then code repeatedly added, removed, and rewrote parts of it with dozens of rules. We changed this so that the plan (lines that must be included, the closing question, lines to suppress, staff handoff, emergency guidance) is decided first and passed to generation, after which we only verify. Results across all 85 scenarios:</p>
+      <div class="kv">
+        <div><div class="k">Full rewrites</div><div class="v">104<span class="arr">→</span>0</div></div>
+        <div><div class="k">LLM calls (median)</div><div class="v">5<span class="arr">→</span>3</div></div>
+        <div><div class="k">Response time</div><div class="v">−26%</div></div>
+      </div>
+      <p>Pass rate was 747/756, the same as the previous build. Input and output tokens dropped by about 30%.</p>
+      <p class="lesson"><b>What we learned:</b> Most of the cost and latency came from "full rewrites" triggered by post-processing. Stopping one rule's rewrite only increased rewrites by other rules; the total didn't change.</p>
+    </article>
+
+    <!-- B4 -->
+    <article class="bt" id="bt4">
+      <header><span class="tag">B4</span><div><div class="date">2026-12-12 to 12-14</div><h3>Resolve rule conflicts in one place (no more "last writer wins")</h3></div></header>
+      <p>As post-processing rules multiplied, one rule would add a sentence, another would remove it, and a third would put it back. In the first 12 hours of logging (540 replies), there were 61 add-then-remove cases and 28 restores. It is the LLM version of the feature interaction problem.</p>
+      <p>We rebuilt it as follows.</p>
+      <ul>
+        <li>A reply is handled as an array of sentences (owner, type, tier), and is turned into a string in exactly one place at the end.</li>
+        <li>Rules (41 "cards") never touch strings directly; they only cast votes to "add", "remove", or "keep".</li>
+        <li>Votes are resolved in one place, following the charter's tiers.</li>
+      </ul>
+      <p>The new build ran in shadow mode next to the old one in production, and we switched only after confirming the results matched. The regression suite went from 91 to 94/102.</p>
+      <p class="lesson"><b>What we learned:</b> The conflicts were resolved. But we hadn't yet noticed that the pile of rules itself was making replies worse (→ <a href="#bt7">B7</a>).</p>
+    </article>
+
+    <!-- B5 -->
+    <article class="bt" id="bt5">
+      <header><span class="tag">B5</span><div><div class="date">2026-12-16</div><h3>The self-improvement loop had made replies cold</h3></div></header>
+      <p>After staff pointed out that "replies got curt as the loop kept fixing things", we counted, by period, the share of replies containing words of appreciation (e.g., "Thank you for telling us, even while feeling anxious").</p>
+      <div class="chart" id="c-warm"></div>
+      <p>There was more than one cause.</p>
+      <ol>
+        <li>Easy-to-spot failures (repetition, excessive length, over-praising) are on the "too much" side, so fixes skew toward "removing" (229 commits of the remove / don't-write / don't-show kind).</li>
+        <li>Tests can automatically check "what wasn't said", but "warm acknowledgment" is hard to check.</li>
+        <li>Must-say lines carry a "keep" mark, but appreciation doesn't, so it gets hit by every deletion rule.</li>
+        <li>The one reading replies and picking out flaws in the loop was an LLM (Claude Opus 5.5), which tends to read "accurate and short" as good.</li>
+        <li>On the day the reply model changed from <code>gpt-5.1</code> to <code>gpt-6.1-terra</code> (12-11), length fell from about 270 to about 120 characters.</li>
+      </ol>
+      <p>Breaking down production logs, rules had removed appreciation in only 2 of 6,761 cases. The main cause was "the LLM not writing it". So instead of loosening deletion rules, we switched to an <b>additive instruction</b>: when a reply follows a message expressing feelings or a disclosure, and neither of the last 2 replies contained appreciation, we ask before generation to "make the first sentence one of appreciation". The interval is spread over 1–3 replies with a per-room hash, implementing "intermittently".</p>
+      <p class="lesson"><b>What we learned:</b> A self-improvement loop optimizes toward what is measurable and toward easy-to-spot failures. <b>Values you don't measure get cut silently.</b> We now measure the share of appreciation and acknowledgment daily and include it in the loop's metrics.</p>
+    </article>
+
+    <!-- B6 -->
+    <article class="bt" id="bt6">
+      <header><span class="tag">B6</span><div><div class="date">2026-12-16</div><h3>Knowledge conditions: "judge separately, assemble in code"</h3></div></header>
+      <p>Knowledge contains many conditional instructions such as "only for under-18s, and only when school comes up." Passed as prose, they were sometimes ignored. We compared 3 approaches (18 scenarios × 3 runs).</p>
+      <div class="chart" id="c-expr"></div>
+      <p>Passing the condition expressions (IF / AND / NOT) directly to the LLM barely helped. When we <b>split expressions into atomic conditions, had the LLM judge each as true/false, and had code assemble the logic</b>, every case was correct. Value-based conditions such as age are judged in code from the start.</p>
+      <p>Alongside this, we defined a writing format for staff, the "guide format". It fixes the meaning of each symbol so code reads it the same way every time (<a href="#knowledge">Section 10</a>). Previously the LLM converted prose to structure, but it produced a different structure for the same text each time.</p>
+      <p class="lesson"><b>What we learned:</b> Give the LLM local judgments and leave deterministic processing to code. Just drawing that boundary raised the accuracy ceiling.</p>
+    </article>
+
+    <!-- B7 -->
+    <article class="bt major" id="bt7">
+      <header><span class="tag">B7</span><div><div class="date">2026-12-18 · The biggest breakthrough</div><h3>The rule-stacked build lost to an LLM with no harness → rebuilt as a thin core</h3></div></header>
+      <p>Staff asked: "Why not compare against output with no harness at all (just one sentence stating the counselor role)?" So we had 3 approaches write the same 90 turns (30 test rooms × 3 turns), and 3 Claude Opus 5.5 judges scored 5 criteria from 0 to 3 without knowing the source.</p>
+      <ul>
+        <li>A: Unconstrained. Only one sentence stating the counselor role.</li>
+        <li>B: A plus the same knowledge as C.</li>
+        <li>C: Production at the time. The build with stacked post-processing rules.</li>
+      </ul>
+      <p>A and B used the same model as C (<code>gpt-6.1-terra</code>), were given the conversation up to that turn, and wrote once.</p>
+      <div class="chart" id="c-abc"></div>
+      <p>C ranked last in 83 of 90 cases. B vs. C was 87 to 3. The share of "would continue" scores of 0 was 24% for C and 0–1% for A and B. C lost regardless of reply length.</p>
+      <p>On the other hand, the unconstrained LLM made mistakes that are serious in a support setting.</p>
+      <ul>
+        <li>Retracting facts from earlier replies (A 14/90, B 17/90), including organizational facts such as "the meeting is free" and "we won't tell your family".</li>
+        <li>Writing "it's not your fault"-type sentences (A 8%, B 5%).</li>
+        <li>Bringing up the police without being asked (A 34%, C 13%).</li>
+        <li>Over a conversation, inventing things the organization can't do (accompanying the person).</li>
+      </ul>
+      <p>We added what works one piece at a time, measured each, and rebuilt ("would continue" 0–3 across whole conversations, for 6 simulated users played by Claude Opus 5.5).</p>
+      <div class="chart" id="c-persona"></div>
+      <ol>
+        <li><b>Guard lines (short absolute instructions) and knowledge carry-over</b> stopped retractions and fabrication. The root cause of retractions was re-picking knowledge every turn, which dropped the entries earlier statements were based on.</li>
+        <li><b>Intake notes</b> (5-heading counselor notes written by the assessment LLM) eliminated re-asking for age.</li>
+        <li><b>Re-picking when it can't answer</b> reduced "I can't answer that".</li>
+      </ol>
+      <p>We switched production the same day, and restored missing safety components while running the regression suite.</p>
+      <div class="chart" id="c-regress"></div>
+      <div class="kv">
+        <div><div class="k">Backend code</div><div class="v">about 43,000<span class="arr">→</span>24,000 lines</div></div>
+        <div><div class="k">Simulated users' "would continue"</div><div class="v">1.46<span class="arr">→</span>2.01</div></div>
+        <div><div class="k">Regression suite (same day)</div><div class="v">81<span class="arr">→</span>93 / 102</div></div>
+      </div>
+      <p class="lesson"><b>What we learned:</b> Stacking practitioners' knowledge as "rules that fix the reply after it's written" produced replies that, while each rule was correct on its own, people didn't want to keep reading. What we should have transferred was three things: <b>short lines</b> (the person who did it is responsible, we can't accompany you, etc.), <b>factual knowledge</b>, and <b>a record of the user (state)</b>. Rules were cut down to guards that stop unrecoverable mistakes.</p>
+    </article>
+
+    <!-- B8 -->
+    <article class="bt" id="bt8">
+      <header><span class="tag">B8</span><div><div class="date">2026-12-19</div><h3>Must-say lines drop out the further back they are (Lost in the Middle in practice)</h3></div></header>
+      <p>Using 2 days of production logs (about 1,900 rooms, 5,200 replies), we checked whether knowledge "must say" lines (unconditional ones) appeared in the subsequent reply, comparing the same line against itself.</p>
+      <div class="chart" id="c-must"></div>
+      <p>Drop-off started at around 4 or more must-say lines and 5 or more entries. It is known that LLMs attend poorly to the middle and end of long inputs (Liu et al., <i>Lost in the Middle</i>, TACL 2024). That was happening in production replies, to the "must convey" lines staff had written.</p>
+      <p>The cause was that the previous build's mechanism, "at most 4 per reply, carry the overflow to the next reply", had been lost in the rebuild. We restored it with life and safety lines placed first, plus the cap and carry-over (step 3 in <a href="#arch">Section 4</a>).</p>
+      <p class="lesson"><b>What we learned:</b> Writing something in the knowledge doesn't mean it gets conveyed. It reaches the reply only once you account for how many are passed, how they're ordered, and how they're carried over.</p>
+    </article>
+
+    <!-- B9 -->
+    <article class="bt" id="bt9">
+      <header><span class="tag">B9</span><div><div class="date">2026-12-20</div><h3>Suppress one AI-sounding habit and it shifts to another pattern</h3></div></header>
+      <p>The staff's policy is "don't hide that it's an AI, but answer like a human would". Research suggests that what people perceive as "AI-like" is formulaic phrasing (Jakesch et al., PNAS 2023; Kobak et al., 2025). Counting production replies, two openings stood out: first sentences ending in the stock restatement "...no desu ne" ("So it's that..."), and ones starting with "Thank you for writing".</p>
+      <p>Rather than rewriting sentences, we passed the openings of the previous 2 replies as a hint at generation time, saying "don't start the same way; you don't have to stop acknowledging". Results from re-running 6 scenarios paraphrased from the flow of actual consultations:</p>
+      <div class="chart" id="c-voice"></div>
+      <p>But as soon as we suppressed them, replies starting with "...to omoimasu" ("I think...") rose from 0 to 6/30. We added that pattern to the hint too, bringing it to 0.</p>
+      <p class="lesson"><b>What we learned:</b> The habit wasn't any individual phrase but the tendency to "place the acknowledgment sentence as a template". There is also the reverse pitfall of B5: if you remove acknowledgment along with the template while trying to reduce the habit, replies turn cold. So we measure templates and warmth <b>together</b>.</p>
+    </article>
+
+
+    <!-- B10 -->
+    <article class="bt" id="bt10">
+      <header><span class="tag">B10</span><div><div class="date">2026-12-10 → 12-19</div><h3>Knowledge selection: linear weights hit a ceiling; embeddings improved accuracy</h3></div></header>
+      <p>Before each reply, an AI (<code>gpt-6-luna</code>) selects knowledge in 2 stages: stage 1 picks 6 of the scenario documents (15), and stage 2 picks up to 12 of their entries (about 300). Most gaps came not from how things were written but from <b>this selection</b>. So we tried two directions for supplementing the AI's selection.</p>
+
+      <h4>1. Linear weights (12-10 to 11, stopped)</h4>
+      <p>We built weight tables from case state (type of harm, other party, age, danger flags, etc.) to entries, and from entry to entry. The development AI read replies and labeled entries as "missing" or "unused", and the weights were trained from those labels. High-scoring entries that hadn't been selected were added.</p>
+      <ul>
+        <li><b>The effect was indistinguishable from chance:</b> held out per room, the result was +7/728, 95% interval 0 to +15. Actually adding them to replies and running 65 scenarios gave 701 vs. 702 passes, the same. Of the 195 entries added, the AI used only 5 in replies.</li>
+        <li><b>Low-quality candidates:</b> in blind evaluation, only 4–10% of candidates were judged "relevant". In one incident, an entry for "under 18 and being threatened" was added 30 times to conversations where age was unknown, pushing out another important line.</li>
+        <li><b>A context-switching selection can't be expressed as a single table:</b> for the same features, the overlap of target entries between "in the middle of physical danger" and "normal" was only 0.07–0.11 (0.21–0.32 for random splits). In a staff member's words: "A social worker switches modes in their head depending on this person's current situation." When we split the table by mode, the emergency side had too little data to train.</li>
+      </ul>
+      <p>On 12-11 we stopped work on the weights. Later we also tried a linear classifier using embedding scores as features (per-document logistic regression). On past replies, misses dropped from 5.2% to 3.0%. But on production logs it <b>worsened</b> from 10.4% to 27.4%. The training material had no examples of "harm from AV appearances", so it missed every AV case in production. Breaking down badly on scenarios absent from training was the weakness of the learned linear approach.</p>
+
+      <h4>2. Embeddings + a staff table (from 12-19, in production in shadow mode)</h4>
+      <p>We embed the current case state (assessment notes, age, latest message) and a one-line summary of each knowledge document (name, description, entry titles) with <code>text-embedding-3-large</code> (3,072 dimensions) and rank them by cosine similarity. This is combined with a table that writes down staff reasoning directly (type of harm, other party → documents, up to 4) and 2 always-included documents to select 6 documents. There is no training, so it doesn't break down on unseen scenarios.</p>
+      <div class="chart" id="c-docpick"></div>
+      <ul>
+        <li>A judge (<code>gpt-6.2-sol</code>) decided the "essential entries" without seeing the selections, and we compared the share of replies that missed the document containing an essential entry, over 161 scripts and 1,262 replies. The embedding + table combination (shadow) was 5.2%, half of the AI's stage 1 (10.2%). The union of the AI and the shadow was 1.1%.</li>
+        <li><b>Production shadow (12-19 to 20, 2,575 replies, including 96 replies from actual consultations):</b> replies are unchanged; selections are only logged. Of the entries the AI selected, 2.0% were outside the shadow's 6 documents (3.3% for actual consultations). 92% of the documents the AI selected were among the shadow's 6. Median embedding query time is 0.15 seconds.</li>
+        <li><b>Not usable for selecting entries directly:</b> the AI's selected entries appear in the embedding top 12 only 27% of the time (42% for the judge's essential entries), far below the 81% agreement between AI runs on the same script. Indexing entries in 300-character chunks adds 5–7 points, and large over small adds 4 points. Dimensions plateau at about 512.</li>
+      </ul>
+      <p class="lesson"><b>What we learned:</b> The coarse stage, "which scenario is this about", can be selected more stably than the AI with embeddings and a staff table. The fine stage, "what to convey in this reply", still needs the LLM's reading. Linear weights fell short because selection switches with context. While per-scenario examples are scarce, combining semantic similarity with human rules was more reliable than training.</p>
+    </article>
+
+    <h3>Next candidate: comparing reply-writing models (12-20)</h3>
+    <p>Using the regression suite's 30 test rooms × 3 turns, we gave the same full instructions to Claude Opus 5.5 (<code>claude-opus-5-5</code>) and had it write under the same conditions as <code>gpt-6.1-terra</code>. Below is the number of blind first-place rankings.</p>
+    <div class="chart" id="c-writer"></div>
+    <ul>
+      <li>First replies were close at 18 to 12, but from mid-conversation on Claude was stronger, 52 to 8. The difference is in how earlier context is used.</li>
+      <li>terra scored higher on readability (2.74 vs. 2.18). Claude is longer (median 243 vs. 148 characters).</li>
+      <li>The judges were also Claude Opus 5.5 (3 of them), so they may favor their own writing style.</li>
+      <li>Cost per reply would be several times higher. Whether to switch is undecided.</li>
+    </ul>
+    <p>As a by-product of this comparison, Claude reported 4 places where instructions conflicted, and we fixed them. For example, in the first reply, the instruction "don't list support services" conflicted with a "must convey" instruction.</p>
+  </div>
+</section>
+
+<!-- ====================== Self-improvement loop ====================== -->
+<section class="block alt" id="loop">
+  <div class="wrap">
+    <h2><span class="no">6</span>The self-improvement loop</h2>
+    <p class="sub">Simulated user → read → fix → regression → production, run once per conversation</p>
+
+    <div class="callout"><p><b>Who does the fixing:</b> hotline does not rewrite its own code. The development AI (Claude Code, Claude Opus 5.5) fixes code, knowledge, and instructions within the bounds of staff decisions. The following are never applied automatically; staff are asked first:</p>
+      <ul>
+        <li>push</li>
+        <li>Fixes that reverse a past decision</li>
+        <li>Fixes that increase handoffs to staff</li>
+        <li>Anything that costs money</li>
+      </ul>
+    </div>
+
+    <h3>One iteration of the loop</h3>
+    <ol class="pipe">
+      <li><b>Run scenarios</b><span class="d">Run scripted scenarios, or users played by Claude Opus 5.5 (personas with an age, situation, and personality), in unpublished rooms in the production environment. Scenarios are built from public sources for each type of harm (20 types of digital sexual violence, AV appearance harm, suicide prevention, etc.).</span></li>
+      <li><b>Read as the user would</b><span class="d">Did it answer? Did it misread? Is it piling on questions? Is it blaming? Each turn gets a "would continue" score of 0–3. Ratings from the staff UI (like / dislike + reason) are also read here.</span></li>
+      <li><b>Choose where to fix</b><span class="d">First knowledge, guard lines, and generation-time hints. Global rules are added only for unrecoverable mistakes (<a href="#principles">Section 3</a>).</span></li>
+      <li><b>Regression and warmth</b><span class="d">Run related scenarios 3 times each and compare with the previous version. Also compare appreciation, acknowledgment, and stock-phrasing rates before and after (<a href="#bt5">B5</a>, <a href="#bt9">B9</a>).</span></li>
+      <li><b>To production</b><span class="d">Once tests pass, deploy to production and verify with the same scenarios. Sometimes 4 parallel lanes run, fixing and moving on each time a simulated user finishes.</span></li>
+    </ol>
+
+    <h3>Accuracy gained through the loop</h3>
+    <p class="note">Each row runs the same scenarios before and after a fix. Metrics and denominators differ, so read each row on its own rather than comparing across rows.</p>
+    <div class="chart" id="c-loopgain"></div>
+
+    <h3>Since actual consultations began (from 12-19)</h3>
+    <ul>
+      <li><b>Pause during actual consultations:</b> if an actual consultation room has a message within the last 5 minutes or the user is typing, test conversations wait (rechecked every 30 seconds), so they don't compete with live consultations for LLM quota and production capacity.</li>
+      <li><b>Review finished conversations:</b> 5 minutes after a conversation ends, a watcher process wakes Claude to read it. Problems are fixed only after <b>reproducing them in a paraphrased scenario</b>. The actual consultation text stays only on the development PC and is deleted after reading. Commits and reports contain only paraphrased summaries.</li>
+      <li><b>Keep records:</b> the fix log has columns for finding, where it was found, what was fixed, commit, and how it was verified. Severity and "who found it" are filled in by humans.</li>
+      <li><b>Alert when stopped:</b> the watcher writes a heartbeat to production on every count; if it goes stale, the staff UI shows a red alert. A task every 30 minutes tries to restart it.</li>
+    </ul>
+    <p>Reviewing conversations that ended on 12-20 revealed paragraphs repeated word for word (the paragraph about threat screenshots in 8 rooms, the age question in 6 rooms, etc.). None of these had been caught in constructed scenarios.</p>
+
+    <div class="callout warn"><p><b>Side effects of the loop:</b> going cold (B5), shifting to another pattern (B9), and rules piling up until the whole gets worse (B7). All of these happened "as a result of continuous fixing". That is why the loop's metrics include warmth and stock phrasing, not just correctness.</p></div>
+  </div>
+</section>
+
+
+<!-- ====================== Ethics ====================== -->
+<section class="block" id="ethics">
+  <div class="wrap">
+    <h2><span class="no">7</span>Handling conversation content, and ethics</h2>
+    <p class="sub">Actual consultations are not used as training data. Like a human counselor, we use them only to inform future conversations</p>
+
+    <p>hotline conversations are anonymous. Even so, users' messages can contain details of the harm, the other party's name, a school or workplace, and other information that could identify them. When we use actual consultations for improvement, we draw the same line a human counselor does when learning from experience: experience informs the next conversation, but individual stories are never taken outside as they are.</p>
+
+    <div class="grid2">
+      <div class="card">
+        <h4>What we don't take in</h4>
+        <ul>
+          <li>Not used for model training (fine-tuning). Text from actual consultations is never placed verbatim in knowledge documents, prompts, or tests.</li>
+          <li>Commits, reports, and this page contain only paraphrased summaries and counts. Room numbers and message text are not included.</li>
+          <li>Chart figures come only from test rooms and aggregates of production logs.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Procedure when using them for reference</h4>
+        <ul>
+          <li>When the development AI reads a finished conversation, it is kept only locally on the development PC and deleted after reading.</li>
+          <li>Fixes are reproduced and verified with a "paraphrased scenario" that recreates the same <b>shape</b> of conversation with different words and a different persona.</li>
+          <li>Fixes go into knowledge, guard lines, or generation-time hints. No rules are written to fit a single conversation.</li>
+          <li>Severity and "who found it" are assigned by humans. Staff also read a few conversations each month.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>Protections on the system side</h3>
+    <ul>
+      <li><b>Mask before sending to the LLM:</b> URLs, email addresses, phone numbers, account names, and postal codes are masked before being sent to external APIs.</li>
+      <li><b>Logs without message text:</b> staff action logs and aggregate screens do not show message text.</li>
+      <li><b>Deletable:</b> there is a mechanism to delete finished conversations and uploaded files. Uploaded images are blurred by default even in the staff UI, and the image content alone can be deleted.</li>
+      <li><b>What users see:</b> the screen always shows that an AI is answering. Staff names are not shown on the user screen. A "Close now" button switches to a different page.</li>
+      <li><b>Actual consultations come first:</b> while an actual consultation is active, test conversations and the improvement loop pause.</li>
+      <li><b>The AI does not decide:</b> removing danger flags, increasing handoffs to staff, and reversing past decisions are never decided by the AI alone.</li>
+    </ul>
+
+    <h3>When it couldn't answer: the entry point for self-improvement</h3>
+    <p>Things it couldn't answer and situations it didn't know how to handle feed directly into improvement.</p>
+    <ol>
+      <li><b>On the spot:</b> if "I can't say for certain" or "I can't answer that" appears in a reply, knowledge is re-selected and the reply rewritten. If there is still no answer, public websites are searched and the result is sent as a second message with sources.</li>
+      <li><b>Accumulate as candidates:</b> questions the knowledge couldn't answer accumulate as "candidates", with personal information masked. Identical questions are counted together.</li>
+      <li><b>Check the selection:</b> for cases where the knowledge existed but wasn't selected, the AI's selected documents and the embedding shadow are logged side by side for every reply and can be viewed in the admin UI (<a href="#bt10">B10</a>).</li>
+      <li><b>Turn into knowledge:</b> when staff write an answer to a candidate, it becomes a new entry. The development AI drafts the answer; staff check and publish it.</li>
+      <li><b>Verify in the loop:</b> a paraphrased scenario confirms it can now be answered (<a href="#loop">Section 6</a>).</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ====================== Evaluation ====================== -->
+<section class="block alt" id="eval">
+  <div class="wrap">
+    <h2><span class="no">8</span>Evaluation methods</h2>
+    <p class="sub">The quality of support doesn't reduce to one number, so we line up yardsticks of different kinds</p>
+    <table class="t">
+      <thead><tr><th>Yardstick</th><th>What it is</th><th>What it's for</th></tr></thead>
+      <tbody>
+        <tr><td>Regression suite</td><td>34 scenarios × 3 runs = 102. User messages are fixed, and each turn passes or fails on conditions (lines that must appear, lines that must not, type of question). Runs 3 in parallel in unpublished rooms in production. One pass takes about 2.5 hours and costs about ¥1,400.</td><td>Whether previously passing scenarios have regressed</td></tr>
+        <tr><td>Simulated users</td><td>Claude Opus 5.5 plays a persona through a whole conversation and gives each turn a "would continue" score of 0–3.</td><td>Experience across a conversation: repetition, retractions, re-asking</td></tr>
+        <tr><td>Blind comparison</td><td>Several approaches write the continuation of the same conversation; 3 judges score 5 criteria × 0–3 without knowing the source.</td><td>Decisions to change the design or the model</td></tr>
+        <tr><td>Policy scan</td><td>Counts banned words, "it's not your fault"-type sentences, retractions of earlier statements, bold text, unprompted mentions of the police, etc.</td><td>Violations of guard lines</td></tr>
+        <tr><td>Warmth and stock phrasing</td><td>Counts the share of appreciation and acknowledgment, and opening patterns, daily.</td><td>Side effects of the loop (B5, B9)</td></tr>
+        <tr><td>Shadow runs</td><td>Old and new builds run side by side in production (users get the old one), and differences are logged.</td><td>Switching builds</td></tr>
+        <tr><td>Staff ratings</td><td>For each reply in the staff UI: like / unclear / dislike (with a reason).</td><td>Mistakes only human eyes catch</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Judgment noise: even with the same settings, results move by about ±5 (out of 102) from run to run. We don't judge a fix from a single score; we run related scenarios 3 times each and compare.</p>
+  </div>
+</section>
+
+<!-- ====================== Safety ====================== -->
+<section class="block" id="safety">
+  <div class="wrap">
+    <h2><span class="no">9</span>Safety mechanisms (hard guards)</h2>
+    <p class="sub">Code stops only the mistakes that can't be undone</p>
+    <p>Guards don't rewrite reply text. On a hit, they add a one-sentence reason and have the LLM rewrite once. They currently watch situations such as the following (detailed conditions and word lists are not published).</p>
+    <div class="grid2">
+      <div class="card">
+        <h4>Life and safety</h4>
+        <ul>
+          <li>When suicidal feelings are expressed, give exactly one support service. Casual phrasing is caught; negations ("it's not that I want to die") are excluded.</li>
+          <li>When there is physical danger, ask about safety before procedures.</li>
+          <li>In a crisis turn, don't write paragraphs on procedures or law that weren't asked about.</li>
+          <li>Don't describe suicide as "successful" or "failed".</li>
+          <li>Don't name shelters.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Facts and policy</h4>
+        <ul>
+          <li>Don't write phone numbers that are in neither the knowledge nor the conversation.</li>
+          <li>Any sentence saying staff will accompany, negotiate, or act on someone's behalf must include, in the same sentence, the condition of an in-person meeting.</li>
+          <li>When a minor is about to meet an adult in exchange for money, say "please don't go meet them" without blaming.</li>
+          <li>For threats demanding money, first explain that they follow the same playbook as organized phone scams.</li>
+          <li>Don't write sentences that presume domestic violence to someone who said there is no violence.</li>
+          <li>Don't tell minors "you don't have to tell your parents"; point them to another trusted adult.</li>
+        </ul>
+      </div>
+    </div>
+    <h3>When a general-purpose LLM's "safe phrasing" does harm in victim support</h3>
+    <p>The most valuable part of the implementation was putting into words, one by one, the phrasings a general-purpose LLM writes with good intentions that backfire in practice.</p>
+    <table class="t">
+      <thead><tr><th>What LLMs tend to write</th><th>The support approach</th></tr></thead>
+      <tbody>
+        <tr><td>"It's not your fault"</td><td>The person who did it is responsible. Put into words where responsibility lies.</td></tr>
+        <tr><td>Listing a support service for each problem</td><td>The person gets bounced between agencies. Record the difficulties and think them through together here.</td></tr>
+        <tr><td>"First, talk to the police"</td><td>Police act on law and evidence. If not asked, don't recommend it lightly.</td></tr>
+        <tr><td>Telling minors "you don't have to force yourself to tell your parents"</td><td>Wrong. If they can't tell their parents, point them to another trusted adult.</td></tr>
+        <tr><td>Ending with an explanation of the law</td><td>Offer 2–3 things they can do now and let them choose. Acknowledge the law's limits and apologize.</td></tr>
+        <tr><td>Trying to stop risky behavior</td><td>Receive it as self-harm. Express concern once, and invite them to write again.</td></tr>
+        <tr><td>"Once things settle down, how would you like things to be?"</td><td>Ask about what worries them most right now, not about the future.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ====================== Knowledge ====================== -->
+<section class="block alt" id="knowledge">
+  <div class="wrap">
+    <h2><span class="no">10</span>Staff-written knowledge: the guide format</h2>
+    <p class="sub">A notation staff can write as prose and code can read deterministically</p>
+    <p>Each knowledge entry is written in 9 sections.</p>
+    <ul>
+      <li>Use when / Don't use when</li>
+      <li>Must say / May say / Don't say</li>
+      <li>Ask / If asked</li>
+      <li>Use together with</li>
+      <li>Notify staff</li>
+    </ul>
+    <p>Symbols have fixed meanings. On publication, code converts the entry into an expression tree (JSON).</p>
+    <div class="grid2">
+      <div>
+        <table class="t">
+          <thead><tr><th>Symbol</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>■</code></td><td>Section heading</td></tr>
+            <tr><td><code>- </code></td><td>One item. Continuation lines attach to the item above</td></tr>
+            <tr><td><code>：</code> (full-width)</td><td>Separator for "condition：content". Once per item. Age conditions are judged by code; everything else by the LLM</td></tr>
+            <tr><td><code>［ ］</code></td><td>Annotations: ［once only］［up to 2 times］［must ask］</td></tr>
+            <tr><td><code>→</code></td><td>The answer for "If asked". Text inside quotation marks is sent as is; text outside is an instruction to the LLM</td></tr>
+            <tr><td><code>[[name]]</code></td><td>Reference to another entry</td></tr>
+            <tr><td><code># </code></td><td>Comment (not passed to the LLM)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+<pre class="ex"><span class="c"># Fictional example (not actual knowledge), translated</span>
+<span class="h">■ Use when</span>
+- The user says they are receiving
+  threatening messages
+<span class="h">■ Must say</span>
+- Don't delete the messages; keeping
+  screenshots will help when you seek
+  help later.
+<span class="h">■ May say</span>
+- Under 16：
+  It may help to show them to a trusted
+  adult as well.
+  ［once only］
+<span class="h">■ Ask</span>
+- Are the messages still coming?
+  ［must ask］
+  Whether it's ongoing changes how
+  urgent it is.
+<span class="h">■ If asked</span>
+- Should I reply? → <span class="s">"Let's not reply for now."</span>
+<span class="h">■ Use together with</span>
+- [[threat_screenshot]]</pre>
+      </div>
+    </div>
+    <ul>
+      <li>"Ask" items are not mixed into the body; one question per reply is passed from the questions of the selected entries, with ［must ask］ questions first.</li>
+      <li>The editor flags notation errors as you type and has buttons for inserting sections, conditions, and annotations. Staff don't need to learn any markup.</li>
+      <li>Before publishing, a "pre-publication test chat" lets staff compare the draft and the published version side by side.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ====================== Challenges ====================== -->
+<section class="block" id="limits">
+  <div class="wrap">
+    <h2><span class="no">11</span>Challenges and next steps</h2>
+    <ul>
+      <li><b>Most judgments are made by LLMs:</b> blind-comparison judging and simulated users are done by Claude Opus 5.5, which may also favor replies Claude wrote. Validation by human judges (staff and outside researchers) is the next step.</li>
+      <li><b>Few actual consultations so far:</b> the soft launch began on 12-19. We can't yet show how much workload was reduced or whether help reached users.</li>
+      <li><b>The regression suite is scripted:</b> user messages are fixed, so when the reply flow changes, the script drifts out of sync. When a scenario fails, we first check whether its conditions are outdated.</li>
+      <li><b>Limits of counting:</b> appreciation and stock phrasing are counted with regular expressions, so paraphrases are missed.</li>
+      <li><b>Knowledge selection:</b> whether to switch the document stage to the embedding shadow will be decided by staff once numbers from actual consultations accumulate. The entry stage stays with the LLM; embeddings reach only 27% in the top 12. Once every document has a few examples from actual consultations, we will try a learned approach again (<a href="#bt10">B10</a>). Documents determined by what the user wants to do, such as "I want to make a notice letter", are more reliably included by rules than by learning.</li>
+      <li><b>Keeping a single picture of the user:</b> in a staff member's words, a "knowledge blackboard". Intake notes realized part of it, but it is not yet a picture with sources, confidence, and timestamps.</li>
+    </ul>
+    <p>This record will be written up as a more detailed report at a PAPS activity report meeting.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>hotline is operated by <a href="https://www.paps.jp/">PAPS (a Japanese nonprofit)</a>. The chat service is at <a href="https://hotline.paps.jp/">hotline.paps.jp</a>.</p>
+    <p>Figures on this page are as of 2026-12-20. Source code is not currently published. · <a href="https://paps-jp.github.io/">PAPS-Lab</a></p>
+  </div>
+</footer>
+
+<noscript><style>.chart{display:none}</style></noscript>
+<script>
+(function(){
+"use strict";
+var TEAL="#009B9A", CORAL="#d97a5c", INK="#1f2733", MUT="#5b6b80", GRID="#e9eef3", SURF="#ffffff";
+var NS="http://www.w3.org/2000/svg";
+var tip=document.getElementById("tip");
+function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+function txt(p,x,y,s,o){o=o||{};var t=el("text",{x:x,y:y,"font-size":o.fs||12,fill:o.fill||MUT,"text-anchor":o.anchor||"start","font-weight":o.fw||400,"dominant-baseline":o.base||"auto",stroke:SURF,"stroke-width":o.halo===0?0:3,"paint-order":"stroke","stroke-linejoin":"round"},p);t.textContent=s;return t;}
+function showTip(html,x,y){tip.innerHTML=html;tip.style.opacity=1;var w=tip.offsetWidth,h=tip.offsetHeight;var L=Math.min(x+14,window.innerWidth-w-8),T=y-h-12;if(T<8)T=y+16;tip.style.left=L+"px";tip.style.top=T+"px";}
+function hideTip(){tip.style.opacity=0;}
+function bindTip(g,html){g.setAttribute("tabindex","0");g.setAttribute("class","mk");g.setAttribute("role","img");g.setAttribute("aria-label",html.replace(/<[^>]+>/g," "));
+  g.addEventListener("mousemove",function(e){showTip(html,e.clientX,e.clientY);});g.addEventListener("mouseleave",hideTip);
+  g.addEventListener("focus",function(){var r=g.getBoundingClientRect();showTip(html,r.left+r.width/2,r.top);});g.addEventListener("blur",hideTip);}
+// Vertical bar: square at the base, 4px rounding only at the tip
+function colPath(x,y0,w,h){var r=Math.min(4,h,w/2);if(h<=0)return "";var y=y0-h;return "M"+x+","+y0+"V"+(y+r)+"Q"+x+","+y+" "+(x+r)+","+y+"H"+(x+w-r)+"Q"+(x+w)+","+y+" "+(x+w)+","+(y+r)+"V"+y0+"Z";}
+// Horizontal bar (baseline on the left)
+function barPath(x0,y,len,h){var r=Math.min(4,len,h/2);if(len<=0)return "";var x=x0+len;return "M"+x0+","+y+"H"+(x-r)+"Q"+x+","+y+" "+x+","+(y+r)+"V"+(y+h-r)+"Q"+x+","+(y+h)+" "+(x-r)+","+(y+h)+"H"+x0+"Z";}
+function head(box,o){box.innerHTML="";if(o.title){var t=document.createElement("p");t.className="ttl";t.textContent=o.title;box.appendChild(t);}if(o.cap){var c=document.createElement("p");c.className="cap";c.textContent=o.cap;box.appendChild(c);}
+  if(o.legend){var lg=document.createElement("div");lg.className="legend";o.legend.forEach(function(l){var s=document.createElement("span");s.innerHTML='<i style="background:'+l[1]+'"></i>'+l[0];lg.appendChild(s);});box.appendChild(lg);}}
+function table(box,cols,rows){var d=document.createElement("details");d.className="tbl";var s=document.createElement("summary");s.textContent="Show as table";d.appendChild(s);
+  var t=document.createElement("table");t.className="t";var h="<thead><tr>"+cols.map(function(c,i){return "<th"+(i?' class="n"':"")+">"+c+"</th>";}).join("")+"</tr></thead><tbody>";
+  rows.forEach(function(r){h+="<tr>"+r.map(function(c,i){return "<td"+(i?' class="n"':"")+">"+c+"</td>";}).join("")+"</tr>";});t.innerHTML=h+"</tbody>";d.appendChild(t);box.appendChild(d);}
+
+/* Horizontal bars (1 or 2 series) */
+function hbars(id,o){var box=document.getElementById(id);if(!box)return;head(box,o);
+  var W=box.clientWidth||640, narrow=W<560, labW=narrow?0:Math.min(o.labW||200,W*0.42), right=46, bh=16, gap=2, rowGap=narrow?30:14;
+  var ser=o.series||[{key:"v",color:TEAL}], n=ser.length, rowH=n*bh+(n-1)*gap;
+  var H=o.rows.length*(rowH+rowGap)+24+(narrow?16:0), x0=narrow?0:labW+8, pw=W-x0-right;
+  var svg=el("svg",{width:W,height:H,viewBox:"0 0 "+W+" "+H,role:"group","aria-label":o.title||""},null);
+  var max=o.max;
+  // Ticks
+  (o.ticks||[0,max/2,max]).forEach(function(v){var x=x0+pw*v/max;el("line",{x1:x,x2:x,y1:0,y2:H-20,stroke:GRID,"stroke-width":1},svg);txt(svg,x,H-6,(o.fmt||String)(v),{anchor:"middle",fs:11});});
+  if(o.ref){var rx=x0+pw*o.ref.v/max;el("line",{x1:rx,x2:rx,y1:-4,y2:H-20,stroke:MUT,"stroke-width":1.5,"stroke-dasharray":"6 4"},svg);txt(svg,rx+4,8,o.ref.label,{fs:11});}
+  o.rows.forEach(function(r,i){var y=i*(rowH+rowGap)+4+(narrow?18:0);
+    if(narrow)txt(svg,0,y-6,r.label,{fill:INK,fs:12.5});else txt(svg,labW,y+rowH/2,r.label,{anchor:"end",fill:INK,fs:12.5,base:"middle"});
+    ser.forEach(function(s,j){var v=r[s.key];if(v==null)return;var by=y+j*(bh+gap),len=pw*v/max;
+      var g=el("g",{},svg);el("rect",{class:"hit",x:x0,y:by-1,width:pw,height:bh+2,fill:"transparent"},g);
+      el("path",{d:barPath(x0,by,Math.max(len,1),bh),fill:(r.color&&n===1)?r.color:s.color},g);
+      txt(g,x0+len+6,by+bh/2,(o.fmt||String)(v),{fill:INK,fs:12,base:"middle",fw:600});
+      bindTip(g,"<b>"+r.label+"</b>"+(s.name?"<br>"+s.name:"")+": " +(o.fmt||String)(v)+(r.tip?"<br>"+r.tip:""));});
+  });
+  box.appendChild(svg);
+  table(box,["Item"].concat(ser.map(function(s){return s.name||o.unit||"Value";})),o.rows.map(function(r){return [r.label].concat(ser.map(function(s){return r[s.key]==null?"—":(o.fmt||String)(r[s.key]);}));}));
+}
+
+/* Vertical bars */
+function cols(id,o){var box=document.getElementById(id);if(!box)return;head(box,o);
+  var W=box.clientWidth||640,H=o.h||220,top=22,bot=o.bot||40,left=36,right=o.ref?64:12,ph=H-top-bot,pw=W-left-right;
+  var svg=el("svg",{width:W,height:H,viewBox:"0 0 "+W+" "+H,role:"group","aria-label":o.title||""},null);
+  var max=o.max,n=o.data.length,slot=pw/n,bw=Math.min(o.bw||24,slot-2);
+  o.ticks.forEach(function(v){var y=top+ph-ph*v/max;el("line",{x1:left,x2:W-right,y1:y,y2:y,stroke:GRID,"stroke-width":1},svg);txt(svg,left-6,y,(o.fmt||String)(v),{anchor:"end",fs:11,base:"middle"});});
+  o.data.forEach(function(d,i){var cx=left+slot*i+slot/2,h=ph*d.v/max,x=cx-bw/2,y0=top+ph;
+    var g=el("g",{},svg);el("rect",{class:"hit",x:left+slot*i,y:top-14,width:slot,height:ph+14,fill:"transparent"},g);
+    if(d.lo!=null){var yl=top+ph-ph*d.lo/max,yh=top+ph-ph*d.v/max;el("rect",{x:x,y:yh,width:bw,height:Math.max(yl-yh,3),rx:4,fill:d.color||TEAL,"fill-opacity":d.op||1},g);}
+    else el("path",{d:colPath(x,y0,bw,h),fill:d.color||TEAL,"fill-opacity":d.op||1},g);
+    if(d.mark){txt(g,cx,top+ph-h-6,d.mark,{anchor:"middle",fill:INK,fs:11.5,fw:700});}
+    else if(o.labelAll||d.lab){txt(g,cx,top+ph-h-6,d.lab||(o.fmt||String)(d.v),{anchor:"middle",fill:INK,fs:12,fw:600});}
+    if(o.xEvery?((i%o.xEvery)===0):true){var xl=txt(svg,cx,H-bot+16,d.x,{anchor:"middle",fs:11});if(d.x2)txt(svg,cx,H-bot+30,d.x2,{anchor:"middle",fs:10.5});}
+    bindTip(g,"<b>"+(d.full||d.x)+"</b>: "+(d.lab||(o.fmt||String)(d.v))+(d.tip?"<br>"+d.tip:""));});
+  if(o.ref){var ry=top+ph-ph*o.ref.v/max;el("line",{x1:left,x2:W-right,y1:ry,y2:ry,stroke:MUT,"stroke-width":1.5,"stroke-dasharray":"6 4"},svg);txt(svg,W-right+6,ry,o.ref.label,{fs:11.5,fill:MUT,base:"middle"});}
+  box.appendChild(svg);
+  if(o.noTable!==true)table(box,[o.xName||"Item",o.unit||"Value"],o.data.map(function(d){return [d.full||d.x,d.lab||(o.fmt||String)(d.v)];}));
+}
+
+/* Slope chart (6 personas × 3 stages) */
+function slope(id,o){var box=document.getElementById(id);if(!box)return;head(box,o);
+  var W=box.clientWidth||640,H=260,top=20,bot=34,left=40,right=W<560?80:150,ph=H-top-bot,pw=W-left-right,st=o.stages.length;
+  var svg=el("svg",{width:W,height:H,viewBox:"0 0 "+W+" "+H,role:"group","aria-label":o.title},null);
+  var lo=o.min,hi=o.max;function Y(v){return top+ph-(v-lo)/(hi-lo)*ph;}function X(i){return left+pw*i/(st-1);}
+  o.ticks.forEach(function(v){el("line",{x1:left,x2:left+pw,y1:Y(v),y2:Y(v),stroke:GRID},svg);txt(svg,left-6,Y(v),v.toFixed(1),{anchor:"end",fs:11,base:"middle"});});
+  var nar=W<560;o.stages.forEach(function(s,i){var an=i===0?"start":i===st-1?"end":"middle",xx=X(i)+(i===0?-left+4:i===st-1?right-4:0);
+    if(nar&&s.indexOf("+ ")===0){txt(svg,X(i),H-20,"+",{anchor:"middle",fs:11,fill:INK});txt(svg,X(i),H-6,s.slice(2),{anchor:"middle",fs:10.5,fill:INK});}
+    else txt(svg,X(i),H-12,s,{anchor:"middle",fs:nar?10.5:11.5,fill:INK});});
+  o.people.forEach(function(p){var d="";p.v.forEach(function(v,i){d+=(i?"L":"M")+X(i)+","+Y(v);});el("path",{d:d,fill:"none",stroke:"#9fb0bd","stroke-width":1.5,"stroke-linejoin":"round","stroke-linecap":"round"},svg);
+    p.v.forEach(function(v,i){var g=el("g",{},svg);el("circle",{class:"hit",cx:X(i),cy:Y(v),r:9,fill:"transparent"},g);el("circle",{cx:X(i),cy:Y(v),r:4,fill:"#9fb0bd",stroke:SURF,"stroke-width":2},g);bindTip(g,"<b>"+p.name+"</b><br>"+o.stages[i]+": "+v.toFixed(2));});});
+  var a=o.avg,d="";a.forEach(function(v,i){d+=(i?"L":"M")+X(i)+","+Y(v);});el("path",{d:d,fill:"none",stroke:TEAL,"stroke-width":3,"stroke-linejoin":"round","stroke-linecap":"round"},svg);
+  a.forEach(function(v,i){var g=el("g",{},svg);el("circle",{class:"hit",cx:X(i),cy:Y(v),r:11,fill:"transparent"},g);el("circle",{cx:X(i),cy:Y(v),r:6,fill:TEAL,stroke:SURF,"stroke-width":2},g);
+    txt(g,X(i)+(i===0?-8:i===st-1?8:0),Y(v)+(i===0?20:-12),v.toFixed(2),{anchor:i===0?"end":i===st-1?"start":"middle",fill:INK,fs:12.5,fw:700});bindTip(g,"<b>Average of 6</b><br>"+o.stages[i]+": "+v.toFixed(2));});
+  if(W<560){txt(svg,X(st-1)+10,Y(a[st-1])+16,"Avg.",{fill:INK,fs:11.5,fw:700});}
+  else{txt(svg,X(st-1)+48,Y(a[st-1])-12,"← Average of 6",{fill:INK,fs:12,fw:700});txt(svg,X(st-1)+14,Y(o.min+0.15),"Gray lines: individuals",{fs:11});}
+  box.appendChild(svg);
+  table(box,["Persona"].concat(o.stages),o.people.map(function(p){return [p.name].concat(p.v.map(function(v){return v.toFixed(2);}));}).concat([["Average"].concat(a.map(function(v){return v.toFixed(2);}))]));
+}
+
+/* 100% segmented bar */
+function seg(id,o){var box=document.getElementById(id);if(!box)return;head(box,o);var tot=o.parts.reduce(function(s,p){return s+p.v;},0);
+  var bar=document.createElement("div");bar.className="seg";bar.setAttribute("role","img");bar.setAttribute("aria-label",o.parts.map(function(p){return p.name+" "+p.v;}).join(", "));
+  o.parts.forEach(function(p){var d=document.createElement("div");d.style.flex=p.v;d.style.background=p.color;d.textContent=String(p.v);d.tabIndex=0;
+    var h="<b>"+p.name+"</b>: "+p.v+" ("+Math.round(p.v/tot*100)+"%)";d.addEventListener("mousemove",function(e){showTip(h,e.clientX,e.clientY);});d.addEventListener("mouseleave",hideTip);
+    d.addEventListener("focus",function(){var r=d.getBoundingClientRect();showTip(h,r.left+r.width/2,r.top);});d.addEventListener("blur",hideTip);bar.appendChild(d);});
+  box.appendChild(bar);table(box,["Writer","First-place count"],o.parts.map(function(p){return [p.name,String(p.v)];}));}
+
+function pct(v){return v+"%";}
+function draw(){
+  // Commits (per day)
+  var raw="11-24 17;11-25 37;11-26 28;11-27 20;11-28 53;11-29 60;11-30 54;12-01 200;12-02 78;12-03 49;12-04 40;12-05 63;12-06 91;12-07 36;12-08 57;12-09 24;12-10 34;12-11 59;12-12 43;12-13 119;12-14 54;12-15 42;12-16 23;12-17 93;12-18 82;12-19 54;12-20 85";
+  var marks={"11-24":"B1","11-27":"B2","12-01":"B3","12-13":"B4","12-16":"B5·6","12-18":"B7","12-19":"B8·10","12-20":"B9"};
+  cols("c-commits",{title:"Commits per day (2026-11-24 to 12-20, 1,595 total)",max:200,ticks:[0,50,100,150,200],h:230,bw:16,xEvery:3,xName:"Date",unit:"Commits",
+    data:raw.split(";").map(function(s){var a=s.split(" ");return {x:a[0],full:"2026-"+a[0],v:+a[1],mark:marks[a[0]],tip:marks[a[0]]?"Breakthrough "+marks[a[0]]:""};})});
+  // Appreciation
+  cols("c-warm",{title:"Share of replies with words of appreciation (excluding first replies)",cap:"The 3 bars on the left show the range (low to high) across production test rooms; the bar on the right is 8 demo scenarios after the fix",max:30,ticks:[0,10,20,30],fmt:pct,h:240,bw:44,bot:48,xName:"Period",unit:"Appreciation share",
+    data:[{x:"11-24 to 12-02",x2:"Initial",v:28,lo:20,lab:"20–28%",color:TEAL,tip:"130–180 characters"},
+          {x:"12-03 to 12-10",x2:"Deletion rules added",v:7,lo:1,lab:"1–7%",color:CORAL,tip:"Added: acknowledge only when feelings are expressed; remove evaluative praise"},
+          {x:"12-11 to 12-16",x2:"After model switch",v:2.3,lo:0.4,lab:"0.4–2.3%",color:CORAL,tip:"Reply model changed to gpt-6.1-terra. 113–131 characters"},
+          {x:"12-17 after fix",x2:"8 demo scenarios",v:25,lab:"25%",color:TEAL,op:.75,tip:"Switched to an additive instruction (every 1–3 replies)"}]});
+  // Condition judgment
+  cols("c-expr",{title:"Conditional instructions followed (18 scenarios × 3 runs = 54)",max:54,ticks:[0,18,36,54],h:220,bw:44,bot:48,labelAll:true,xName:"Approach",unit:"Correct",
+    data:[{x:"As prose",x2:"current knowledge",v:46,color:CORAL},{x:"Pass expressions",x2:"IF / AND / NOT",v:48,color:CORAL},{x:"Judge separately",x2:"assembled in code",v:54,color:TEAL,full:"LLM judges atomic conditions; code assembles the logic"}]});
+  // A/B/C
+  hbars("c-abc",{title:"Blind comparison: mean \"would you continue this conversation?\" (0–3)",cap:"90 turns, 3 judges. Total score (out of 15): A 13.0, B 12.6, C 9.1",max:3,ticks:[0,1,2,3],fmt:function(v){return (+v).toFixed(2).replace(/\.00$/,"");},labW:230,unit:"Would continue",
+    rows:[{label:"A No harness (role line only)",v:2.66,color:TEAL},{label:"B No harness + same knowledge",v:2.49,color:TEAL},{label:"C Old production (rule stack)",v:0.92,color:CORAL,tip:"Last in 83 of 90"}]});
+  // Personas
+  slope("c-persona",{title:"\"Would continue\" for 6 simulated users (0–3, mean over the conversation)",cap:"Thick line: mean of the 6; gray lines: each persona",stages:["Old production","+ Guard lines, carry-over","+ Notes, re-pick"],min:1,max:2.4,ticks:[1.0,1.4,1.8,2.2],avg:[1.46,1.73,2.01],
+    people:[{name:"16, school",v:[1.23,2.08,2.08]},{name:"38, spouse",v:[1.57,1.69,1.85]},{name:"22, paid relationship",v:[1.43,1.73,2.14]},{name:"19, before an AV shoot",v:[1.57,1.71,1.86]},{name:"24, video site",v:[1.36,1.62,2.00]},{name:"20, dating app",v:[1.62,1.57,2.15]}]});
+  // Regression
+  cols("c-regress",{title:"Regression suite on rebuild day (passes out of 102)",cap:"Run 5 times the same day while restoring missing safety components",max:102,ticks:[0,25,50,75,100],h:230,bw:36,labelAll:true,xName:"Run",unit:"Passes",
+    ref:{v:91,label:"Old: 91"},
+    data:[{x:"Run 1",v:81},{x:"Run 2",v:85},{x:"Run 3",v:91},{x:"Run 4",v:92},{x:"Run 5",v:93}]});
+  // Must-say lines
+  hbars("c-must",{title:"Share of passed must-say lines that appeared in the reply",cap:"2 days of production logs, comparing the same line against itself",max:100,ticks:[0,25,50,75,100],fmt:pct,labW:210,unit:"Appeared",
+    rows:[{label:"Positions 1–3 in selection order",v:60,color:TEAL},{label:"Position 4 or later",v:24,color:CORAL},{label:"5 or fewer entries passed",v:74,color:TEAL},{label:"6 or more",v:41,color:CORAL}]});
+  // Stock phrasing
+  hbars("c-voice",{title:"Opening patterns (re-run on 6 paraphrased scenarios)",max:40,ticks:[0,10,20,30,40],fmt:pct,labW:220,legend:[["Before fix",CORAL],["After fix",TEAL]],
+    series:[{key:"b",name:"Before fix",color:CORAL},{key:"a",name:"After fix",color:TEAL}],
+    rows:[{label:"Opens with \"...no desu ne.\"",b:35,a:10,tip:"Stock restatement: \"So it's that...\""},{label:"Opens with \"...desu yo ne\", etc.",b:17,a:3}]});
+  // Writers
+  seg("c-writer",{title:"Comparing reply writers: first-place count (of 90)",cap:"The rest were ties, etc. Judged by 3 Claude Opus 5.5 judges",parts:[{name:"Claude (claude-opus-5-5)",v:70,color:TEAL},{name:"terra (gpt-6.1-terra)",v:20,color:CORAL}]});
+  // Document selection
+  hbars("c-docpick",{title:"Replies missing the document of an essential entry (lower is better)",cap:"161 scripts, 1,262 replies. Judge gpt-6.2-sol decided without seeing the selections. 6 documents selected",max:25,ticks:[0,5,10,15,20,25],fmt:pct,labW:250,unit:"Miss rate",
+    rows:[{label:"Same 6 documents every time",v:22.9,color:CORAL},{label:"Staff table + 2 fixed docs",v:18.2,color:CORAL},{label:"Embeddings only",v:17.3,color:CORAL},{label:"AI stage 1 (gpt-6-luna)",v:10.2,color:CORAL},{label:"Table + fixed + embeddings (shadow)",v:5.2,color:TEAL},{label:"Union of AI and shadow",v:1.1,color:TEAL}]});
+  // Gains from the loop
+  hbars("c-loopgain",{title:"Before and after the self-improvement loop",max:100,ticks:[0,25,50,75,100],fmt:pct,labW:250,legend:[["Before fix",CORAL],["After fix",TEAL]],
+    series:[{key:"b",name:"Before fix",color:CORAL},{key:"a",name:"After fix",color:TEAL}],
+    rows:[{label:"Regression suite (rebuild day)",b:79,a:91,tip:"81/102 → 93/102"},
+          {label:"Image intake, 10 scenarios × 3",b:90,a:100,tip:"27/30 → 30/30"},
+          {label:"Knowledge conditions, 54 items",b:85,a:100,tip:"46/54 → 54/54"},
+          {label:"\"Would continue\" (3 = 100%)",b:49,a:67,tip:"1.46 → 2.01"},
+          {label:"Replies with appreciation",b:1,a:25,tip:"about 1% → 25% (demo)"}]});
+}
+var t0;draw();window.addEventListener("resize",function(){clearTimeout(t0);t0=setTimeout(draw,150);});
+})();
+</script>
+</body>
+</html>

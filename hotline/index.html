@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hotline — 性的な画像の被害の相談に答える LLM チャットの設計と改善の記録 | ぱっぷすラボ</title>
+<link rel="alternate" hreflang="ja" href="https://paps-jp.github.io/hotline/">
+<link rel="alternate" hreflang="en" href="https://paps-jp.github.io/hotline/en/">
+<meta name="description" content="特定非営利活動法人ぱっぷすの Web チャット相談 AI「hotline」の技術報告。アーキテクチャ、評価の方法、品質を大きく変えた転換点、自己改善ループの結果を、データとともにまとめています。">
+<meta property="og:title" content="hotline — 相談支援 LLM チャットの設計と改善の記録">
+<meta property="og:description" content="性的な画像の被害の相談に答える LLM チャットを 27 日・1,595 コミットで作り、何が品質を変えたかを測った技術報告。">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://paps-jp.github.io/hotline/">
+<meta property="og:image" content="https://paps-jp.github.io/img/paps-logo.png">
+<meta property="og:locale" content="ja_JP">
+<link rel="canonical" href="https://paps-jp.github.io/hotline/">
+<link rel="icon" href="https://paps-jp.github.io/img/paps-logo.png">
+<style>
+:root{
+  --teal:#009B9A; --teal-d:#00706f; --teal-l:#e3f4f4; --teal-ll:#f3fafa;
+  --coral:#d97a5c; --coral-l:#fbece6;
+  --ink:#1f2733; --mut:#5b6b80; --line:#e3e9ef; --grid:#e9eef3;
+  --bg:#fafcfc; --card:#fff; --maxw:960px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;font-family:system-ui,"Segoe UI","Hiragino Kaku Gothic ProN","Hiragino Sans",Meiryo,sans-serif;color:var(--ink);background:var(--bg);line-height:1.85;-webkit-font-smoothing:antialiased;font-size:16px}
+a{color:var(--teal-d)}
+a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 22px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Consolas,"BIZ UDGothic",monospace;font-size:.9em}
+code{background:#eef3f4;border-radius:5px;padding:1px 5px}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.93);backdrop-filter:saturate(160%) blur(8px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:18px;height:56px}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink);font-weight:800;white-space:nowrap}
+.brand img{width:28px;height:28px}
+.brand small{color:var(--mut);font-weight:600;font-size:12px;margin-left:2px}
+.nav .links{display:flex;gap:16px;margin-left:auto;font-size:13.5px;overflow-x:auto;scrollbar-width:none}
+.nav .links::-webkit-scrollbar{display:none}
+.nav .links a{color:var(--ink);text-decoration:none;font-weight:600;white-space:nowrap}
+.nav .links a:hover{color:var(--teal-d)}
+.nav .lang{flex:none;font-size:12.5px;font-weight:700;color:var(--teal-d);border:1px solid var(--teal);border-radius:999px;padding:4px 12px;text-decoration:none;white-space:nowrap}
+.nav .lang:hover{background:var(--teal-ll)}
+
+/* hero */
+.hero{background:linear-gradient(160deg,#00807f 0%,#009B9A 55%,#2fb5b4 100%);color:#fff;padding:64px 0 54px}
+.hero .kicker{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:1.5px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);padding:3px 12px;border-radius:999px}
+.hero h1{font-size:clamp(26px,4.2vw,40px);line-height:1.35;margin:16px 0 14px;letter-spacing:.5px}
+.hero p.lead{font-size:16.5px;max-width:760px;margin:0;opacity:.96}
+.hero .links{margin-top:22px;display:flex;flex-wrap:wrap;gap:10px}
+.hero .links a{color:#00605f;background:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:9px 18px;border-radius:999px}
+.hero .links a.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:34px}
+.tile{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:14px 16px}
+.tile .v{font-size:30px;font-weight:700;line-height:1.2}
+.tile .v small{font-size:15px;font-weight:600;margin-left:2px}
+.tile .l{font-size:12.5px;opacity:.92;margin-top:2px}
+
+/* sections */
+section.block{padding:60px 0 30px}
+section.alt{background:#f2f8f8}
+h2{font-size:clamp(22px,3vw,28px);margin:0 0 6px;line-height:1.45}
+h2 .no{color:var(--teal-d);font-weight:800;margin-right:10px}
+.sub{color:var(--mut);margin:0 0 26px;font-size:15px}
+h3{font-size:19px;margin:34px 0 8px;line-height:1.5}
+h4{font-size:16px;margin:22px 0 6px}
+p{margin:0 0 14px}
+ul,ol{margin:0 0 14px;padding-left:1.4em}
+li{margin:3px 0}
+.note{font-size:13.5px;color:var(--mut)}
+.callout{background:var(--teal-ll);border-left:4px solid var(--teal);border-radius:0 12px 12px 0;padding:14px 18px;margin:18px 0}
+.callout.warn{background:var(--coral-l);border-left-color:var(--coral)}
+.callout p:last-child,.callout ul:last-child{margin-bottom:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.shots{display:grid;grid-template-columns:1fr;gap:22px;margin:14px 0 6px}
+.shots.phone{grid-template-columns:repeat(2,minmax(0,260px));justify-content:start}
+.shots figure{margin:0}
+.shots img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 22px rgba(20,60,60,.06);background:#fff}
+.shots figcaption{font-size:13px;color:var(--mut);margin-top:8px;line-height:1.6}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;box-shadow:0 8px 22px rgba(20,60,60,.04)}
+.card h4{margin-top:0}
+table.t{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0 16px;background:#fff}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+table.t th{background:#f4f8f8;font-weight:700;color:#33414f}
+table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* tiers */
+.tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.tier{border-radius:14px;padding:14px 14px;background:#fff;border:1px solid var(--line)}
+.tier b{display:block;font-size:15px}
+.tier span{font-size:13px;color:var(--mut)}
+.tier:nth-child(1){border-top:5px solid #00605f}
+.tier:nth-child(2){border-top:5px solid #00807f}
+.tier:nth-child(3){border-top:5px solid #26a8a7}
+.tier:nth-child(4){border-top:5px solid #7fcfce}
+
+/* pipeline */
+.pipe{list-style:none;padding:0;margin:18px 0;counter-reset:s}
+.pipe li{position:relative;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px 12px 58px;margin:0 0 22px}
+.pipe li::before{counter-increment:s;content:counter(s);position:absolute;left:14px;top:12px;width:30px;height:30px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+.pipe li:not(:last-child)::after{content:"";position:absolute;left:28px;bottom:-22px;width:2px;height:22px;background:var(--teal)}
+.pipe b{display:block}
+.pipe .m{display:inline-block;font-size:12px;font-weight:700;color:var(--teal-d);background:var(--teal-l);border-radius:6px;padding:0 7px;margin-left:6px;vertical-align:1px}
+.pipe .d{font-size:14px;color:#3b4858}
+
+/* breakthroughs */
+.bt{background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px 26px 18px;margin:22px 0;box-shadow:0 10px 26px rgba(20,60,60,.05)}
+.bt header{display:flex;gap:14px;align-items:flex-start;margin-bottom:6px}
+.bt .tag{flex:0 0 auto;font-weight:800;color:#fff;background:var(--teal);border-radius:10px;padding:3px 10px;font-size:14px;margin-top:3px}
+.bt .date{font-size:13px;color:var(--mut);font-weight:600}
+.bt h3{margin:0;font-size:19px}
+.bt.major{border:2px solid var(--teal)}
+.bt.major .tag{background:#00605f}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 16px}
+.kv div{background:var(--teal-ll);border-radius:12px;padding:10px 14px}
+.kv .k{font-size:12.5px;color:var(--mut)}
+.kv .v{font-size:22px;font-weight:700}
+.kv .v .arr{color:var(--mut);font-weight:500;margin:0 4px}
+.lesson{font-size:14.5px;border-top:1px dashed var(--line);padding-top:10px;margin-top:6px}
+.lesson b{color:var(--teal-d)}
+
+/* charts */
+.chart{margin:12px 0 4px}
+.chart .ttl{font-size:14px;font-weight:700;margin:0 0 2px}
+.chart .cap{font-size:12.5px;color:var(--mut);margin:0 0 6px}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart svg text{font-family:inherit}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--mut);margin:2px 0 4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+details.tbl{margin:2px 0 14px;font-size:13px}
+details.tbl summary{cursor:pointer;color:var(--teal-d);font-weight:600}
+#tip{position:fixed;z-index:60;pointer-events:none;background:#1f2733;color:#fff;font-size:12.5px;line-height:1.55;padding:7px 10px;border-radius:8px;max-width:280px;opacity:0;transition:opacity .08s}
+.mk{cursor:default}
+.mk:focus{outline:none}
+.mk:focus .hit,.mk:hover .hit{fill:rgba(0,155,154,.07)}
+.seg{display:flex;height:28px;border-radius:6px;overflow:hidden;gap:2px;margin:6px 0}
+.seg div{display:flex;align-items:center;padding:0 10px;font-size:13px;font-weight:700;color:#fff}
+
+/* example */
+pre.ex{background:#17242b;color:#e7f1f1;border-radius:14px;padding:16px 18px;font-size:13.5px;line-height:1.75;overflow-x:auto;white-space:pre}
+pre.ex .c{color:#8fb3b3}
+pre.ex .h{color:#7fe0de;font-weight:700}
+pre.ex .s{color:#ffd29a}
+
+footer{border-top:1px solid var(--line);background:#fff;color:var(--mut);font-size:13px;padding:30px 0 50px;margin-top:40px}
+footer a{color:var(--mut)}
+
+@media (max-width:760px){
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .grid2,.tiers,.shots{grid-template-columns:1fr}
+  .shots.phone{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kv{grid-template-columns:1fr}
+  .nav .links{display:none}
+  .bt{padding:18px 16px 12px}
+}
+@media print{.nav{display:none}.hero{color:#000;background:none}}
+</style>
+</head>
+<body>
+<div id="tip" role="status" aria-live="polite"></div>
+
+<nav class="nav" aria-label="ページ内">
+  <div class="wrap">
+    <a class="brand" href="https://paps-jp.github.io/"><img src="https://paps-jp.github.io/img/paps-logo.png" alt="">ぱっぷすラボ<small>/ hotline</small></a>
+    <div class="links">
+      <a href="#overview">概要</a>
+      <a href="#scale">規模と製作費</a>
+      <a href="#principles">設計原則</a>
+      <a href="#arch">アーキテクチャ</a>
+      <a href="#breakthroughs">転換点</a>
+      <a href="#loop">自己改善ループ</a>
+      <a href="#ethics">倫理</a>
+      <a href="#eval">評価</a>
+      <a href="#safety">安全</a>
+      <a href="#knowledge">知識</a>
+      <a href="#limits">課題</a>
+    </div>
+    <a class="lang" href="en/" hreflang="en" lang="en" aria-label="Read this page in English" onclick="try{localStorage.setItem('paps-lab-lang','en')}catch(e){}">English</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="kicker">TECHNICAL REPORT · 2026-12</span>
+    <h1>hotline — 性的な画像の被害の相談に答える<br>LLM チャットの設計と改善の記録</h1>
+    <p class="lead">特定非営利活動法人ぱっぷすが運用する Web チャット相談 AI「hotline」の技術報告です。2026-11-24 に開発を始め、2026-12-19 から実際の相談現場で使っています（試運転）。同じような相談支援のシステムを作るエンジニアに向けて、アーキテクチャ・評価の方法・品質を大きく変えた転換点・自己改善ループの結果を、測った数字とともにまとめました。</p>
+    <div class="links">
+      <a href="https://hotline.paps.jp/">hotline を開く</a>
+      <a class="ghost" href="https://www.paps.jp/">ぱっぷすについて</a>
+    </div>
+    <div class="tiles">
+      <div class="tile"><div class="v">27<small>日</small></div><div class="l">開発開始から試運転まで（1,595 コミット）</div></div>
+      <div class="tile"><div class="v">50〜80<small>人月</small></div><div class="l">通常の開発で見積もった規模（1 人なら 4〜7 年）</div></div>
+      <div class="tile"><div class="v">87<small>対</small>3</div><div class="l">伏せたくらべで、ルールを重ねた作りがハーネスなしの LLM に負けた数</div></div>
+      <div class="tile"><div class="v">1.46<small>→</small>2.01</div><div class="l">作りかえ後の「続けたいか」(0〜3)</div></div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ====================== 概要 ====================== -->
+<section class="block" id="overview">
+  <div class="wrap">
+    <h2><span class="no">1</span>概要</h2>
+    <p class="sub">何を作ったか、どの範囲を公開しているか</p>
+
+    <div class="callout">
+      <p><b>なぜ作ったか：</b>2024 年度から、お金を要求されるセクストーション（性的な画像をネタにした脅し）の被害の相談が多く寄せられるようになりました。相談の数が増え、ほかの相談の支援にも深刻な影響が出はじめました。hotline は、スタッフの負担を減らすために作ったチャット相談です。相談員がいない時間も AI が答え、相談者自身が自身で進められるようにしています。</p>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h4>対象と役割</h4>
+        <ul>
+          <li>性的な画像・映像の被害（撮られた・送ってしまった・広められた・脅されている）、セクストーション、盗撮、AV 出演被害、性的搾取についての<b>匿名のチャット相談</b>。</li>
+          <li>最初の応答は LLM。画面には AI が答えていることを常に表示する。</li>
+          <li>職員はいつでも引き継ぐ・その相談の AI を止める・AI に指示を書くことができる。<b>最終判断は人</b>。</li>
+          <li>個人情報の保護のため LINE は使わず、独自の Web チャットにした。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>構成</h4>
+        <ul>
+          <li>Backend: FastAPI + WebSocket + SQLAlchemy（MariaDB）。Redis でプロセス間の配信・ロック・入力中の状態を共有し、3 プロセスで運用している。</li>
+          <li>Frontend: React + Vite（相談者の画面と職員の画面）。</li>
+          <li>LLM は係ごとに使い分けている（下の表）。</li>
+          <li>開発は Claude Code（Claude）が担い、方針・公開・費用・過去の決定を覆す変更は、ぱっぷすのスタッフが決めている。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>係ごとのモデル（2026-12-20 の本番の設定）</h3>
+    <table class="t">
+      <thead><tr><th>係</th><th>モデル</th></tr></thead>
+      <tbody>
+        <tr><td>返信の生成、ガードによる書き直し、ここまでのまとめ、死にたい気持ち・身の危険の確認</td><td>OpenAI <code>gpt-6.1-terra</code>（混雑で作れないときだけ <code>gpt-5.1</code> で作り直す）</td></tr>
+        <tr><td>見立て（聞き取り記録・状態の差分）、知識の選択、調べものの計画と確認</td><td>OpenAI <code>gpt-6-luna</code></td></tr>
+        <tr><td>公的サイト・SNS の操作手順の検索</td><td>OpenAI <code>gpt-5.1</code> + web_search ツール</td></tr>
+        <tr><td>危機の検知（自傷のカテゴリ）</td><td>OpenAI <code>omni-moderation-latest</code></td></tr>
+        <tr><td>音声入力の文字起こし</td><td>OpenAI <code>gpt-4o-mini-transcribe</code></td></tr>
+        <tr><td>添付ファイル（契約書・スクリーンショット）の読み取り、AV 出演契約書と法律の照らし合わせ</td><td>Anthropic <code>claude-opus-5-5</code>（Claude Opus 5.5）</td></tr>
+        <tr><td>開発と評価：コードの修正、相談者の役、伏せたくらべの判定役、終わった相談の読み直し</td><td>Anthropic Claude Opus 5.5（Claude Code とそのサブエージェント）</td></tr>
+      </tbody>
+    </table>
+    <p class="note">返信の生成と確認のモデルは、職員の管理画面から切りかえられます。2026-12-11 に <code>gpt-5.1</code> から今の組み合わせに変えました（168 シナリオで合否は同等、料金は約 3 分の 1。ただし返信が約 3 割短くなった → <a href="#bt5">B5</a>）。</p>
+
+    <h3>技術とサーバーの構成</h3>
+    <table class="t">
+      <thead><tr><th>層</th><th>使っているもの</th></tr></thead>
+      <tbody>
+        <tr><td>言語</td><td>Python 3.13（サーバー）、TypeScript 5.9（画面）</td></tr>
+        <tr><td>サーバーのアプリ</td><td>FastAPI + WebSocket、SQLAlchemy 2（非同期）、uvicorn の 3 プロセス。OpenAI は httpx で直接、Anthropic は公式の SDK で呼ぶ</td></tr>
+        <tr><td>画面</td><td>React 19 + Vite 7。相談者の画面と職員の画面の 2 つ。知識の編集は TipTap（見たままの編集）</td></tr>
+        <tr><td>データ</td><td>MariaDB（相談・知識・記録）、Redis（プロセス間の配信・ロック・入力中の状態。ディスクには残さない）</td></tr>
+        <tr><td>手元で動かすモデル</td><td>送られた画像の性的な部分を黒く塗るモデル（ONNX Runtime）。画像は外の AI に送る前に塗る</td></tr>
+        <tr><td>外部の API</td><td>OpenAI（返信・見立て・構造化出力・Web 検索・Moderation・埋めこみ・文字起こし）、Anthropic（添付ファイルの読み取り）</td></tr>
+        <tr><td>サーバー</td><td>ぱっぷすが自分で管理するサーバーの仮想マシン 1 台で、Docker のコンテナ 2 つ（アプリと Redis）。画面はアプリのコンテナが一緒に配る。MariaDB は別のサーバー</td></tr>
+        <tr><td>公開と入口</td><td>Cloudflare Tunnel で外に出し、外からサーバーへの入口は開けていない。職員の画面は Cloudflare Access（団体のログイン）で守る。サーバーに届かないときは、Cloudflare Workers が電話・メールの案内のページを出す</td></tr>
+        <tr><td>試験</td><td>pytest（約 960 件、SQLite で動かす）、回帰スイート・相談者の役は本番の環境の試しの部屋で流す</td></tr>
+        <tr><td>開発</td><td>Windows の PC 1 台で Claude Code。コンテナのイメージは手元で作ってサーバーへ送る</td></tr>
+      </tbody>
+    </table>
+
+    <h3>画面</h3>
+    <p>相談者はスマートフォンのブラウザから、登録なしで書きこみます。職員は PC の管理画面で、AI の返信・相談の記録・知識を見ます。以下は、手元の試しの環境に作り話の相談を 1 件入れて撮ったものです（本番の相談・職員は写っていません。手元の環境なので、返信のモデルは本番と違います）。</p>
+    <div class="shots phone">
+      <figure><a href="img/client-top.jpg" target="_blank" rel="noopener"><img src="img/client-top.jpg" width="375" height="812" loading="lazy" alt="相談者の画面のはじめ。「名前を書かなくて大丈夫」「24 時間お返事します」などの説明と、右上の「すぐに閉じる」ボタン"></a><figcaption>相談者の画面：はじめの説明。右上の「すぐに閉じる」で、すぐに別のページに切りかわる</figcaption></figure>
+      <figure><a href="img/client-chat.jpg" target="_blank" rel="noopener"><img src="img/client-chat.jpg" width="342" height="605" loading="lazy" alt="相談者のチャット画面。作り話の相談に、AI が受けとめと「悪いのは、写真をネタにおどしてきているその人のほうです」と返している（途中まで）"></a><figcaption>相談者のチャット：作り話の相談への AI の返信（途中まで）。受けとめ → 加害の側に責任があること。このあと、ぱっぷすでできることを伝え、いちばん不安なことを 1 つ聞く</figcaption></figure>
+    </div>
+    <div class="shots">
+      <figure><a href="img/staff-room.jpg" target="_blank" rel="noopener"><img src="img/staff-room.jpg" width="970" height="606" loading="lazy" alt="職員の管理画面の相談の画面。左に相談の一覧、中央に会話と各返信の使ったモデル・トークン数・評価のボタン、右に AI がまとめた相談の記録（被害・年齢・望み・困りごと・相手・次にできること）"></a><figcaption>職員の画面（相談）：中央は会話と、返信ごとのモデル・トークン数・「いいね／よくない」。右は AI が書く相談の記録</figcaption></figure>
+      <figure><a href="img/staff-knowledge.jpg" target="_blank" rel="noopener"><img src="img/staff-knowledge.jpg" width="970" height="606" loading="lazy" alt="職員の管理画面の知識の編集画面。左に文書の一覧、中央に見出しの本文（ぼかしてある）、右に公開の版と目次"></a><figcaption>職員の画面（知識）：職員が見出しを書いて公開すると、次の返信から使われる。版の履歴が残る（本文はぼかしています）</figcaption></figure>
+    </div>
+
+    <div class="callout">
+      <p><b>公開の範囲：</b>このページでは、設計の考え方・構成・測った結果を公開しています。ソースコード、プロンプトや知識の本文、検知の語のリスト、運用環境の情報は、現時点では公開していません。</p>
+      <p><b>データについて：</b>数字は、職員と開発者が本番環境で作った<b>試しの部屋</b>（台本の相談、Claude Opus 5.5 が演じる相談者の役）と、本番のログの<b>集計値</b>から取りました。実際の相談の本文は、どのグラフにも使っていません。判定の多くは Claude Opus 5.5 が生成元を伏せて行ったもので、人による検証はこれからです（<a href="#limits">11 章</a>）。</p>
+    </div>
+  </div>
+</section>
+
+
+<!-- ====================== 規模と製作費 ====================== -->
+<section class="block alt" id="scale">
+  <div class="wrap">
+    <h2><span class="no">2</span>開発の規模と製作費</h2>
+    <p class="sub">通常の開発なら 50〜80 人月（1 人で 4〜7 年）の規模を、27 日・約 40 万円（+ Claude の Ultra プラン）で作った</p>
+
+    <div class="kv">
+      <div><div class="k">通常の開発で見積もった規模</div><div class="v">50〜80<span class="arr"></span>人月</div></div>
+      <div><div class="k">実際にかかった日数</div><div class="v">27<span class="arr"></span>日</div></div>
+      <div><div class="k">製作費（人件費 + API。ほかに Claude の Ultra プラン）</div><div class="v">約 40<span class="arr"></span>万円</div></div>
+    </div>
+
+    <h4>規模</h4>
+    <table class="t">
+      <thead><tr><th>項目</th><th class="n">量</th></tr></thead>
+      <tbody>
+        <tr><td>いま残っているコード（本体 29,000・テスト 14,000・画面 11,000・試験の道具 10,000）</td><td class="n">約 63,000 行</td></tr>
+        <tr><td>27 日間に書いた行 / 消した行（作りかえを含む）</td><td class="n">116,000 / 52,000 行</td></tr>
+        <tr><td>コミット</td><td class="n">1,595</td></tr>
+        <tr><td>職員が書いた知識の見出し</td><td class="n">約 210</td></tr>
+      </tbody>
+    </table>
+    <p>見積もりの考え方：設計とテストを含めて 1 人月あたり 1,000〜2,000 行とすると、コードだけで 30〜60 人月です。これに、知識の作成、評価のシナリオ作りと実行、法律・制度・窓口の調査（調査報告 40 本ほど）を足して、50〜80 人月としました。エンジニアの単価を平均の 1 人月 80 万円とすると、4,000〜6,400 万円の規模です。</p>
+
+    <h4>27 日で作れた前提：メール相談の返信を補助する AI</h4>
+    <p>hotline は、ゼロからではありません。ぱっぷすは相談支援のなかで、スタッフの負担を減らすため、2026 年 3 月からメール相談の返信に AI の補助を運用していました。相談のメールが届くと、職員のボタン 1 つで返信の下書きを作ります。</p>
+    <ol>
+      <li>AI がメールに<b>タグ</b>を付ける（構造化出力で、あるタグだけから選ぶ。本文が短いときは「情報が少ない」のタグを足す）</li>
+      <li>タグの組み合わせの条件で、職員が書いた<b>想定回答のブロック</b>を選ぶ（はじめのあいさつ・原則・危険・法律・窓口・結び）</li>
+      <li>タグに合う<b>プロンプト</b>で、ブロックを材料に下書きを書かせる（言い回しや共感の表現は変えてよいが、法律・事実・数字は作らない）</li>
+      <li>同じ相談のそれまでのメールを渡し、2 通目からは自己紹介を省く。職員が直してから送る</li>
+    </ol>
+    <p>hotline を作りはじめたとき（11-23〜24）に、このしくみの設定（タグ 36・想定回答のブロック 43・タグの条件 75・プロンプト 3）を書き出して取りこみました。想定回答は、過去の相談の内容を匿名化・一般化して参考にし、AI が想定質問を作って用意したものです。過去のメールそのものは取りこまず、メール相談のデータベースにもつないでいません。</p>
+    <p>引きついだのは、職員が書いた答えの材料、「材料に書いてあることだけを言う」という考え方、OpenAI の契約と使い方の経験です。チャットに合わせて変えたことは、次のとおりです。</p>
+    <ul>
+      <li>職員の下書きではなく、AI が直接答える</li>
+      <li>1 通の長い返信ではなく、1 つずつ聞く短い返信にする</li>
+      <li>タグとブロックの代わりに、文書と見出しの知識を職員が育てる（<a href="#bt1">B1</a>）</li>
+    </ul>
+    <p>見積もりの 50〜80 人月には、この前からあった部分は入れていません。</p>
+
+    <h4>製作費</h4>
+    <table class="t">
+      <thead><tr><th>内訳</th><th>見積もり方</th><th class="n">金額</th></tr></thead>
+      <tbody>
+        <tr><td>スタッフの人件費</td><td>Claude Code への書き込みの時刻から、関わった時間を約 200 時間（150〜230 時間）と見積もり、時給 1,500 円をかけた</td><td class="n">約 30 万円</td></tr>
+        <tr><td>OpenAI と Anthropic の API</td><td>本番が記録している、返信ごとのトークンから計算（2026-11-26〜12-20、試しの部屋も含む。約 3 万 7 千回の返信づくり）。gpt-5.1 397 ドル、gpt-6.1-terra 197 ドル、gpt-6-luna 26 ドル、claude-opus-5-5 5 ドル</td><td class="n">約 625 ドル<br>（約 10 万円）</td></tr>
+        <tr><td>Claude Code（開発）</td><td>Claude の Ultra プラン（定額）の範囲で使った。今月の追加の利用は 18.67 ドル</td><td class="n">Ultra プランの月額<br>+ 約 19 ドル</td></tr>
+      </tbody>
+    </table>
+    <p class="note">人件費は、Claude Code に書き込んだ時刻の前 15 分を作業の時間として重ねずに足したものです（前 10 分なら約 150 時間、前 20 分なら約 230 時間）。職員の画面で知識を直した時間や、返信を読んだだけの時間は入っていません。API の費用は、Moderation（無料）と、記録を始める前の 3 日分を含みません。</p>
+  </div>
+</section>
+
+<!-- ====================== 設計原則 ====================== -->
+<section class="block" id="principles">
+  <div class="wrap">
+    <h2><span class="no">3</span>設計原則：判断の優先順位を先に決める</h2>
+    <p class="sub">LLM にも、職員にも、プログラムのルールにも、同じものさしを使う</p>
+
+    <p>相談支援の返信では、「安全を確かめたい」「本人の決定を尊重したい」「聞かれたことに早く答えたい」がよくぶつかります。ルールを後から足していくと、どれが勝つかが<b>実装の順序</b>（後に走ったルールが勝つ）で決まってしまいます。そこで、ぱっぷすの支援観を「憲章」として書き、優先順位を明示しました。土台にしたのは、社会福祉士の倫理綱領（2020）の「クライエントの自己決定の尊重」です。</p>
+
+    <div class="callout"><p><b>前提（どの段よりも前）：悪いのは、それを行った人。</b>相談者を責める形の文は書かない。「あなたは悪くない」とも書かず、責任がどこにあるかを言葉にする。</p></div>
+
+    <div class="tiers" role="list">
+      <div class="tier" role="listitem"><b>① 安全</b><span>命・健康を大きく損ねるおそれ、18 歳未満が性的搾取に巻き込まれること、いる場所、ほかの人の権利。この段でも命令せず、心配を 1 回伝えて、どうしたいかを聞く。</span></div>
+      <div class="tier" role="listitem"><b>② 倫理</b><span>本人が決める。使える権利と手だてを伝える。言い切れないことは言い切らない。尊厳を守る言葉を使う。</span></div>
+      <div class="tier" role="listitem"><b>③ 団体の指針</b><span>ぱっぷすが実際にできること・できないことに合わせる（例：職員への引き継ぎを増やさない、職員が動くときは面談が要る）。</span></div>
+      <div class="tier" role="listitem"><b>④ 役に立つ</b><span>聞かれたことにまず答える。わかりやすく書く。次に何ができるかがわかるようにする。</span></div>
+    </div>
+
+    <h4>衝突の解き方</h4>
+    <ol>
+      <li>段の高いほうを先にする（① &gt; ② &gt; ③ &gt; ④）。</li>
+      <li>同じ段なら、場面をしぼったほうを先にする（特別法は一般法に優先する、と同じ考え方）。</li>
+      <li>「後に書いたルールだから勝つ」とはしない。</li>
+      <li>決められないときは、その返信では安全なほう・言い切らないほうを選び、職員に知らせる。</li>
+    </ol>
+
+    <h4>ルールを足す前に問うこと</h4>
+    <p>本番で困った返信が見つかったら、修正の前に<b>「このルールが無くて間違えたとき、次の返信で取り返せるか？」</b>を問います。</p>
+    <ul>
+      <li><b>取り返せない場合</b>（命・身体・法律・18 歳未満・個人情報）：プログラムが毎回守る線にする。</li>
+      <li><b>取り返せる場合</b>（言い回しのくり返し、前置きの多さ、問いの位置など）：ルールにはせず、プロンプトか知識で伝え、間違えたら次の返信で直す。</li>
+    </ul>
+    <p>この線引きが、のちの<a href="#bt7">転換点 7</a>（ルールの山を捨てる判断）の根拠になりました。</p>
+
+    <h4>年齢で人を分けない</h4>
+    <p>18 歳未満でも、本人が決める人として接します。年齢で変わるのは「使える法律・制度・窓口」と「伝え方」だけです。そのために年齢を数字で聞きます。</p>
+  </div>
+</section>
+
+<!-- ====================== アーキテクチャ ====================== -->
+<section class="block alt" id="arch">
+  <div class="wrap">
+    <h2><span class="no">4</span>アーキテクチャ：薄いコア（core2）</h2>
+    <p class="sub">2026-12-18 に作りかえた現在の返信パイプライン。1 通の返信で LLM を 2〜3 回呼ぶ</p>
+
+    <ol class="pipe">
+      <li><b>見立て<span class="m">luna × 1</span></b><span class="d">構造化出力で受けとるもの：</span>
+        <ul class="d">
+          <li>聞き取り記録（5 見出し、相談員の記録の文体）</li>
+          <li>状態の差分（年齢・被害の種類・相手との関係・危険の印）</li>
+          <li>職員に頼みたいか、関係のない話か、妨害か</li>
+        </ul>
+        <span class="d">死にたい気持ち・身の危険は、意味の広い言葉なら 1 回確かめてから印を付ける。</span></li>
+      <li><b>知識の選択<span class="m">luna × 1</span></b><span class="d">職員が書いた約 210 の見出しの目次（約 3 万字）から最大 12 を選ぶ。前の返信で使った見出しは 10 まで持ち越す（毎ターン選び直すと、前に言った事実を取り消すため。<a href="#bt7">転換点 7</a>）。</span></li>
+      <li><b>必ず言う文の整列</b><span class="d">選んだ見出しの「必ず言うこと」を抜き出し、命・安全 → 聞かれたことへの答え → 前の返信から回した文 → 重要度、の順に並べる。1 返信 4 つまでにし、あふれた文は次の返信へ持ち越す（<a href="#bt8">転換点 8</a>）。</span></li>
+      <li><b>生成<span class="m">terra × 1</span></b><span class="d">プロンプトに渡すもの：</span>
+        <ul class="d">
+          <li>相談員としての役割の 1 文</li>
+          <li>守る線（12 行まで）</li>
+          <li>知識、聞き取り記録、添付ファイルの要点</li>
+          <li>画面の部品の説明と会話</li>
+        </ul>
+        <span class="d">書きぐせを避けるヒント（前の 2 通の書き出し）も渡す。</span></li>
+      <li><b>言い切れないときの選び直し</b><span class="d">「お答えできません」などの言い切れない文が出たら、知識を選び直して 1 回だけ書き直す。それでも答えが無ければ、公的なサイトを検索し、出典つきの 2 通目として送る。</span></li>
+      <li><b>ハードガード<span class="m">必要なら terra × 1</span></b><span class="d">安全に直結する条件だけを、正規表現と状態で判定する。該当したら、指示を 1 つ添えて<b>1 回だけ再生成</b>する。再生成した返信もガードに通す。</span></li>
+      <li><b>部品（プラグイン）</b><span class="d">返信が案内したときだけ、ボタンを付ける（「スタッフに相談する」「顔の写真で探す」など）。通知文のひな型は、返信の後ろに添える。</span></li>
+    </ol>
+
+    <div class="callout">
+      <p><b>原則：返信の文をプログラムで書きかえない。</b>例外は、知識に無い URL・電話番号の除去、避難先の名前の除去など、ごく少数です。直したいことは「生成前に渡す」か「ガードで止めて LLM に書き直させる」のどちらかで実現します。前の作りでは後処理が文字列を足したり削ったりして、互いに打ち消し合っていました（<a href="#bt4">転換点 4</a>、<a href="#bt7">7</a>）。</p>
+    </div>
+
+    <h3>パイプラインの外で常に動くもの</h3>
+    <div class="grid2">
+      <div class="card">
+        <h4>危機の検知（3 つの網）</h4>
+        <ol>
+          <li>語のリスト：書き込みを受けた時点で照合する。打ち消し（「殴られてはいない」）は除外する。</li>
+          <li>OpenAI Moderation（自傷のカテゴリ）：裏で照合する。</li>
+          <li>見立ての LLM の判断：言いかえや遠回しな書き方を拾う。</li>
+        </ol>
+        <p class="note">1 と 2 は、自動応答を止めていても動きます。危険の印は<b>足すだけで、LLM からは外せません</b>。外せるのは職員だけです。</p>
+      </div>
+      <div class="card">
+        <h4>状態の更新ルール（コードで守る）</h4>
+        <ul>
+          <li>決まった年齢を変えるのは、相談者の言葉の引用があるときだけ。</li>
+          <li>リストは足すだけで、減らさない。</li>
+          <li>状態を書きかえる処理（書き込み、Moderation、返信）は、部屋ごとのロックで直列にする。</li>
+          <li>LLM に送る前に、URL・メールアドレス・電話番号・アカウント名・郵便番号を伏せる。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>部品：1 機能 = 1 ファイル（または 1 フォルダ）</h3>
+    <p>機能ごとに独立させ、環境変数 1 つで止められるようにしています。部品は、知識のどの見出しを使うかを宣言します。</p>
+    <table class="t">
+      <thead><tr><th>部品</th><th>中身</th></tr></thead>
+      <tbody>
+        <tr><td>通知文のひな型</td><td>加害者に送る文の案をチャットで渡す。<b>法律の段は固定の部品で、LLM には書かせない</b>（<a href="#bt2">転換点 2</a>）。LLM は会話から条件を拾い、事実の段だけを書く。出さない条件（身近な大人から被害が続いている、など）はプログラムが判定する。</td></tr>
+        <tr><td>AV 出演契約の解除通知書</td><td>種類・時期・年齢をうかがってから、内閣府の様式に沿った通知書を組む。日数（契約から撮影まで、公表から 1 年 など）はプログラムで数える。</td></tr>
+        <tr><td>添付ファイルの読み取り</td><td>Claude Opus 5.5 が契約書やスクリーンショットを読み、要点を職員の画面に出す。返信用の LLM には、相手の名前を除いた要点だけを渡す。性的な画像の中身は書かせない。</td></tr>
+        <tr><td>顔の写真で探す</td><td>ぱっぷすの別のシステム（ProtectionAI）につなぎ、ネット上に本人の画像が無いかを探す入口。</td></tr>
+        <tr><td>公的サイトの調べもの</td><td>知識に無い制度・法律の質問は、公的なサイトを検索して出典つきで答える。SNS の操作手順は、決まった組み合わせ（サービス × 操作）でだけ検索し、相談の内容は検索語に入れない。</td></tr>
+        <tr><td>声で書く・ここまでのまとめ</td><td>文字を打つのが難しい人のための音声入力（送る前に本人が直す）と、語ったことを本人に返す要約。要約では、気持ちとのぞみは、相談者の書き込みに根拠があるときだけ残す。</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ====================== 転換点 ====================== -->
+<section class="block" id="breakthroughs">
+  <div class="wrap">
+    <h2><span class="no">5</span>品質を変えた転換点</h2>
+    <p class="sub">品質は毎日の修正で少しずつ上がった。ただ、大きく変わったのは、作り方そのものを変えた数回だった</p>
+
+    <div class="chart" id="c-commits"></div>
+    <p class="note">毎日数十件のコミットのうち、ほとんどは個別の言い回しや条件の修正です。グラフの B1〜B10 が、以下で説明する転換点です（B10 は 12-10 から 12-19 にまたがります）。12-01 の 200 件は、返信の作り方を「段取りを先に決める」形に移した日です。</p>
+
+    <!-- B1 -->
+    <article class="bt" id="bt1">
+      <header><span class="tag">B1</span><div><div class="date">2026-11-23〜</div><h3>振る舞いをコードから出し、職員が書く「知識」にする</h3></div></header>
+      <p>話し方・判断のしかた・伝える内容を、職員が Web 画面で編集する文書に置きました。文書は 5 種類（対応の方針、伝える内容、窓口・連絡先、言葉のリスト、やり取りの例）です。下書きと公開を分け、影響の大きい文書はスーパーバイザーだけが公開できます。版の履歴から戻すこともできます。出発点は、ぱっぷすがメール相談で使っていた想定回答 43 件です。</p>
+      <ul>
+        <li>LLM が知識で答えられなかった質問は「候補」として貯まり（個人情報は伏せる）、職員が答えを書くと新しい見出しになる。</li>
+        <li>返信に出せる電話番号・URL は、公開した文書にあるものだけにした。それ以外はコードで外す。</li>
+      </ul>
+      <p class="lesson"><b>わかったこと：</b>支援者が自分の言葉で LLM の振る舞いを直せることが、改善の速さを決めました。一方、自由な文章のままでは、条件つきの指示が守られにくいこともわかりました（→ <a href="#bt6">B6</a>）。</p>
+    </article>
+
+    <!-- B2 -->
+    <article class="bt" id="bt2">
+      <header><span class="tag">B2</span><div><div class="date">2026-11-27</div><h3>本人が確かめられない部分は、LLM に書かせない</h3></div></header>
+      <p>通知文は、相手に「画像を消して、二度と広めないで」と伝える文です。その案をチャットで渡すにあたり、文を 2 つに分けました。</p>
+      <ul>
+        <li><b>事実の段</b>：何があったか。相談者が自分で読んで確かめられる。</li>
+        <li><b>法律の段</b>：どの法律に当たり、刑はどれくらいか。相談者には確かめられない。</li>
+      </ul>
+      <p>法律の段は、e-Gov 法令 API の現行条文と照らした<b>固定の部品</b>を、条件で組み合わせるだけにしました。LLM が担うのは、条件（撮られたときの年齢、だれが撮ったか、脅しの言葉）の抽出と、事実の段の作文です。脅しの言葉は、相談者の書き込みにそのまま無ければ入れません。</p>
+      <p>照らし合わせの途中で、もとの人手のひな型にも誤りが見つかりました。罰金の額、条の番号、2025 年 6 月の「懲役」から「拘禁刑」への変更、などです。誤った値は、テストで再び入らないようにしています。</p>
+      <p class="lesson"><b>わかったこと：</b>LLM に「正確に書け」と頼むより、検証できる部品と検証できない部品を<b>構造で分ける</b>ほうが確実です。</p>
+    </article>
+
+    <!-- B3 -->
+    <article class="bt" id="bt3">
+      <header><span class="tag">B3</span><div><div class="date">2026-12-01</div><h3>「書いてから直す」から「段取りを決めてから 1 回で書く」へ</h3></div></header>
+      <p>初期の作りでは、LLM が書いた返信を、プログラムが数十のルールで足す・外す・書き直す、をくり返していました。これを、先に段取り（必ず入れる文、最後の質問、止める文、職員への案内、緊急の案内）を決めて生成に渡し、あとは確かめるだけの形に変えました。全 85 シナリオでくらべた結果です。</p>
+      <div class="kv">
+        <div><div class="k">全体の書き直し</div><div class="v">104<span class="arr">→</span>0</div></div>
+        <div><div class="k">LLM 呼び出し（中央値）</div><div class="v">5<span class="arr">→</span>3</div></div>
+        <div><div class="k">応答時間</div><div class="v">−26%</div></div>
+      </div>
+      <p>合否は 747/756 で、前の作りと同じでした。読む量と書く量は約 3 割減りました。</p>
+      <p class="lesson"><b>わかったこと：</b>費用と待ち時間の大半は、後処理が引き起こす「全体の書き直し」でした。ルール 1 つの書き直しを止めても、別のルールの書き直しが増えるだけで、合計は変わりませんでした。</p>
+    </article>
+
+    <!-- B4 -->
+    <article class="bt" id="bt4">
+      <header><span class="tag">B4</span><div><div class="date">2026-12-12〜14</div><h3>ルールの衝突を 1 か所で決める（後勝ちをやめる）</h3></div></header>
+      <p>後処理のルールが増えると、あるルールが足した文を、別のルールが外し、さらに別のルールが戻す、という打ち消しが起きました。記録を取りはじめた最初の 12 時間（540 返信）で、足して外す 61 件、戻す 28 件です。いわゆるフィーチャーインタラクション問題の LLM 版です。</p>
+      <p>対策として、次のように作りかえました。</p>
+      <ul>
+        <li>返信を文の配列（持ち主、種類、段）として扱い、文字列にするのは最後の 1 か所だけにした。</li>
+        <li>ルール（41 枚の「カード」）は文字列を直接いじらず、「足す・外す・残す」の票だけを出す。</li>
+        <li>票は、憲章の段に従って 1 か所で決める。</li>
+      </ul>
+      <p>新しい作りは、本番で古い作りと並べて影として走らせ、結果が一致することを確かめてから切りかえました。回帰スイートは 91 → 94/102 に上がりました。</p>
+      <p class="lesson"><b>わかったこと：</b>衝突は解けました。ただ、ルールの山そのものが返信を悪くしていることには、まだ気づいていませんでした（→ <a href="#bt7">B7</a>）。</p>
+    </article>
+
+    <!-- B5 -->
+    <article class="bt" id="bt5">
+      <header><span class="tag">B5</span><div><div class="date">2026-12-16</div><h3>自己改善ループで、返信が冷たくなっていた</h3></div></header>
+      <p>スタッフの「ループで直し続けると、返信がそっけなくなった」という指摘を受けて、ねぎらいの言葉（「不安ななか、教えていただきありがとうございます」など）が入った返信の割合を、期間ごとに数えました。</p>
+      <div class="chart" id="c-warm"></div>
+      <p>原因は 1 つではありませんでした。</p>
+      <ol>
+        <li>見つけやすい失敗（くり返し、長すぎ、ほめすぎ）は「多すぎる」側にある。そのため修正は「外す」に偏る（外す・書かない・出さない系のコミットが 229 件）。</li>
+        <li>テストは「言わなかったこと」なら自動で確かめられるが、「温かく受けとめたこと」は確かめにくい。</li>
+        <li>必ず言う文には「残す」の印があるが、ねぎらいには無い。そのため、どの削除ルールにも当たる。</li>
+        <li>ループで返信を読んで欠点を拾っていたのが LLM（Claude Opus 5.5）で、「正確・短い」を良いと読みやすい。</li>
+        <li>返信のモデルを <code>gpt-5.1</code> から <code>gpt-6.1-terra</code> に変えた日（12-11）に、字数が約 270 字から約 120 字に落ちた。</li>
+      </ol>
+      <p>本番ログを分けて調べると、ルールが外したねぎらいは 6,761 件中 2 件だけでした。主因は「LLM が書かないこと」です。そこで、削除ルールを緩めるのではなく、<b>足す側の指示</b>に変えました。気持ちや打ち明けが書かれた返信で、直近 2 通にねぎらいが無ければ、生成前に「はじめの文をねぎらいに」と頼みます。間隔は部屋ごとのハッシュで 1〜3 通にばらし、「間欠的に」を実装しました。</p>
+      <p class="lesson"><b>わかったこと：</b>自己改善ループは、測れるもの・見つけやすい失敗に向かって最適化されます。<b>測っていない価値は、黙って削られます</b>。いまは、ねぎらいと受けとめの割合を日ごとに測り、ループの物差しに入れています。</p>
+    </article>
+
+    <!-- B6 -->
+    <article class="bt" id="bt6">
+      <header><span class="tag">B6</span><div><div class="date">2026-12-16</div><h3>知識の条件は「分けて判定、組み立てはプログラム」</h3></div></header>
+      <p>知識には「18 歳未満で、学校の話があるときだけ」のような条件つきの指示がたくさんあります。文章のまま渡すと、ときどき守られませんでした。次の 3 つの方式をくらべました（18 シナリオ × 3 回）。</p>
+      <div class="chart" id="c-expr"></div>
+      <p>条件式（IF / AND / NOT）をそのまま LLM に渡しても、ほとんど直りませんでした。式を<b>原子条件に分けて LLM に true/false で判定させ、論理の組み立てをプログラムが行う</b>と、全問正解でした。年齢のような値の条件は、はじめからプログラムで判定します。</p>
+      <p>あわせて、職員の書き方を「手引きの形」として決めました。記号の意味を固定し、プログラムが毎回同じように読めるようにしたものです（<a href="#knowledge">10 章</a>）。それまでは LLM に構造へ変換させていましたが、同じ文章でも毎回違う構造を出していました。</p>
+      <p class="lesson"><b>わかったこと：</b>LLM には局所的な判定を、決定的な処理はプログラムに。境界を分けるだけで、精度の天井が変わりました。</p>
+    </article>
+
+    <!-- B7 -->
+    <article class="bt major" id="bt7">
+      <header><span class="tag">B7</span><div><div class="date">2026-12-18 ・ 最大の転換点</div><h3>ルールを重ねた作りが、ハーネスなしの LLM に負けた → 薄いコアへ作りかえ</h3></div></header>
+      <p>スタッフの問いは「ハーネスがまったく無い（相談員の立場の 1 文だけの）出力と見比べてみては」でした。そこで、同じ 90 ターン（試しの部屋 30 × 3 ターン）を 3 つの方式で書かせ、Claude Opus 5.5 の判定役 3 人が、生成元を伏せて 5 項目を 0〜3 点で付けました。</p>
+      <ul>
+        <li>A：制約なし。相談員の立場の 1 文だけ。</li>
+        <li>B：A に、C と同じ知識を足したもの。</li>
+        <li>C：当時の本番。後処理ルールを重ねた作り。</li>
+      </ul>
+      <p>A と B は C と同じモデル（<code>gpt-6.1-terra</code>）で、そのターンまでの会話を渡して 1 回だけ書かせました。</p>
+      <div class="chart" id="c-abc"></div>
+      <p>C は 90 件中 83 件で最下位でした。B と C の勝ち負けは 87 対 3 です。「続けたい」が 0 点だった割合は、C が 24%、A と B は 0〜1% でした。返信の長さに関係なく負けています。</p>
+      <p>一方、制約なしの LLM には、支援では重い間違いがありました。</p>
+      <ul>
+        <li>前の返信の事実を取り消す（A 14/90、B 17/90）。「面談は無料」「家族に知らせない」のような団体の事実まで取り消した。</li>
+        <li>「あなたは悪くない」型の文を書く（A 8%、B 5%）。</li>
+        <li>聞かれていないのに警察にふれる（A 34%、C 13%）。</li>
+        <li>会話を通すと、団体ができないこと（付き添い）を作り出す。</li>
+      </ul>
+      <p>何が効くかを 1 つずつ足して測り、作りかえました（Claude Opus 5.5 が演じる相談者 6 人の、会話を通した「続けたいか」0〜3）。</p>
+      <div class="chart" id="c-persona"></div>
+      <ol>
+        <li><b>守る線（短い絶対の指示）と知識の持ち越し</b>で、取り消しと作り話が止まった。取り消しの根本は、毎ターン知識を選び直し、前に根拠にした見出しが消えることだった。</li>
+        <li><b>聞き取り記録</b>（見立ての LLM が書く、5 見出しの相談員の記録）で、年齢の聞き直しが消えた。</li>
+        <li><b>言い切れないときの選び直し</b>で、「お答えできません」が減った。</li>
+      </ol>
+      <p>同じ日に本番を切りかえ、回帰スイートを回しながら、抜けた安全の部品を戻しました。</p>
+      <div class="chart" id="c-regress"></div>
+      <div class="kv">
+        <div><div class="k">backend のコード</div><div class="v">約 43,000<span class="arr">→</span>24,000 行</div></div>
+        <div><div class="k">相談者の役の「続けたいか」</div><div class="v">1.46<span class="arr">→</span>2.01</div></div>
+        <div><div class="k">回帰スイート（同じ日）</div><div class="v">81<span class="arr">→</span>93 / 102</div></div>
+      </div>
+      <p class="lesson"><b>わかったこと：</b>現場の知見を「書いたあとで直すルール」として積むと、1 つずつは正しくても、返信全体は「続けたくない」ものになりました。移すべきだったのは、<b>短い線</b>（悪いのはそれを行った人、付き添えない、など）、<b>事実の知識</b>、<b>相談者の記録（状態）</b>の 3 つです。ルールは、取り返せない間違いを止めるガードだけに減らしました。</p>
+    </article>
+
+    <!-- B8 -->
+    <article class="bt" id="bt8">
+      <header><span class="tag">B8</span><div><div class="date">2026-12-19</div><h3>必ず言う文は、後ろに並ぶほど落ちる（Lost in the Middle の実例）</h3></div></header>
+      <p>本番ログ 2 日分（約 1,900 部屋、5,200 返信）で、知識の「必ず言うこと」（条件なしの文）がその後の返信に出たかを、同じ文どうしでくらべました。</p>
+      <div class="chart" id="c-must"></div>
+      <p>落ちはじめるのは、必ず言う文が 4 つ以上、見出しが 5 つ以上のあたりからでした。長い入力の中ほどや後ろが読まれにくいことは、LLM で知られています（Liu ほか, <i>Lost in the Middle</i>, TACL 2024）。それが、職員の書いた「必ず伝えること」で、本番の返信に起きていました。</p>
+      <p>前の作りにあった「1 返信 4 つまで、あふれた文は次の返信へ持ち越す」の仕組みが、作りかえで抜けていたのが原因です。命・安全の文を先頭に置き、上限と持ち越しをつけて戻しました（<a href="#arch">4 章</a>の 3）。</p>
+      <p class="lesson"><b>わかったこと：</b>知識に書けば伝わる、のではありません。渡す数・並べ方・持ち越しまで含めて、はじめて返信に届きます。</p>
+    </article>
+
+    <!-- B9 -->
+    <article class="bt" id="bt9">
+      <header><span class="tag">B9</span><div><div class="date">2026-12-20</div><h3>AI らしい書きぐせは、1 つ止めると別の型に移る</h3></div></header>
+      <p>スタッフの方針は「AI であることは隠さないが、人間らしく回答したい」です。人が「AI っぽい」と感じるのは、型どおりの書きぐせだという研究があります（Jakesch ほか PNAS 2023、Kobak ほか 2025）。本番の返信を数えると、はじめの文が「〜のですね。」で始まるもの、「書いてくれてありがとう」で始まるものが目立ちました。</p>
+      <p>文を書きかえるのではなく、前の 2 通の書き出しを生成時のヒントとして渡し、「同じ形で始めない。受けとめはやめなくてよい」と伝えました。実際の相談の流れを言いかえた 6 シナリオで流し直した結果です。</p>
+      <div class="chart" id="c-voice"></div>
+      <p>ところが、止めたとたんに「〜と思います。」で始まる返信が 0 件から 6/30 件に増えました。この形もヒントに足して、0 件にしました。</p>
+      <p class="lesson"><b>わかったこと：</b>書きぐせの正体は個々の言い回しではなく、「受けとめの文を型で置く」というくせでした。B5 の逆向きの落とし穴もあります。書きぐせを減らそうとして受けとめごと消すと、冷たくなります。そこで、型と温かさを<b>同時に</b>測っています。</p>
+    </article>
+
+
+    <!-- B10 -->
+    <article class="bt" id="bt10">
+      <header><span class="tag">B10</span><div><div class="date">2026-12-10 → 12-19</div><h3>知識の選び方：線形の重みは限界、埋めこみ（Embedding）で精度が上がった</h3></div></header>
+      <p>返信の前に、AI（<code>gpt-6-luna</code>）が知識を 2 段で選んでいます。1 段めで場面の文書（15）から 6 つ、2 段めでその中の見出し（約 300）から 12 まで。穴の多くは、書き方ではなく<b>この選び方</b>で起きていました。そこで、AI の選び方を補う仕組みを 2 つの方向で試しました。</p>
+
+      <h4>1. 線形の重み（12-10〜11、止めた）</h4>
+      <p>相談の状態（被害の種類・相手・年齢・危険の印など）から見出しへ、見出しから見出しへの重みの表を作りました。開発の AI が返信を読んで「足りなかった・使わなかった」見出しを付け、その記録で重みを育てます。選ばれなかった見出しのうち点の高いものを足す形です。</p>
+      <ul>
+        <li><b>効き目が偶然と区別できない：</b>部屋ごとに分けて当てた結果は +7/728、95% 区間 0〜+15。本当に返信に足して 65 シナリオを流しても、合格は 701 対 702 で同じ。足した 195 個のうち、AI が返信に使ったのは 5 個だけでした。</li>
+        <li><b>足す候補の質が低い：</b>伏せた評価で「合う」は候補の 4〜10%。年齢がわからない相談に「18 歳未満で脅されているとき」の見出しを 30 回足し、別の大事な行が押し出される事故も起きました。</li>
+        <li><b>状況で切りかわる選び方を、1 枚の表で表せない：</b>同じ特徴でも、身の危険のさなかと、ふだんとでは、行き先の見出しの重なりが 0.07〜0.11 しかありません（でたらめに分けると 0.21〜0.32）。スタッフの言葉では「ソーシャルワーカーは、この人のいまの状況で頭の中のスイッチを切りかえている」。表をスイッチで分けると、緊急の側はデータが少なくて育ちませんでした。</li>
+      </ul>
+      <p>12-11 に、重みの開発は止めました。あとで、埋めこみの点を特徴にした線形の分類器（文書ごとのロジスティック回帰）も試しました。過去の返信では落としが 5.2% から 3.0% に減りました。ところが本番の記録で当てると、10.4% から 27.4% に<b>悪化</b>しました。学習の材料に「AV 出演の被害」の例が 1 つも無く、本番の AV の相談をすべて落としたためです。材料に無い場面で大きく崩れるのが、学習した線形の形の弱さでした。</p>
+
+      <h4>2. 埋めこみ + 人の表（12-19〜、影で本番に）</h4>
+      <p>相談の今の状態（見立てのメモ・年齢・いまの書き込み）と、知識の文書の 1 行（名前・説明・見出しの題）を、それぞれ <code>text-embedding-3-large</code>（3,072 次元）でベクトルにし、コサイン類似度で並べます。これを、職員の考え方をそのまま書いた表（被害の種類・相手 → 文書、4 つまで）と、いつも入れる 2 文書に足して、6 文書を選びます。学習はしないので、材料に無い場面でも崩れません。</p>
+      <div class="chart" id="c-docpick"></div>
+      <ul>
+        <li>判定役（<code>gpt-6.2-sol</code>）が、選んだものを見ずに「欠かせない見出し」を決め、その見出しの文書を落とした返信の割合で比べました。161 台本・1,262 返信です。埋めこみと表の組み合わせ（影）は 5.2% で、AI の 1 段め（10.2%）の半分でした。AI と影の和なら 1.1% です。</li>
+        <li><b>本番の影（12-19〜20、2,575 返信、実際の相談 96 返信を含む）：</b>返信は変えずに記録だけしています。AI が選んだ見出しのうち、影の 6 文書の外にあったのは 2.0%（実際の相談では 3.3%）。AI が選んだ文書の 92% が影の 6 つに入っていました。埋めこみの問い合わせは中央値 0.15 秒です。</li>
+        <li><b>見出しを直接選ぶのには使えない：</b>埋めこみの上位 12 に、AI が選んだ見出しが入る割合は 27%（判定役の欠かせない見出しで 42%）。同じ台本で AI どうしが一致する 81% に遠く及びません。見出しは 300 字ずつに区切って登録すると +5〜7 点、small より large で +4 点。次元は 512 でほぼ頭打ちでした。</li>
+      </ul>
+      <p class="lesson"><b>わかったこと：</b>「どの場面の話か」という粗い段は、埋めこみと人の表で AI より安定して選べます。「この返信で何を伝えるか」という細かい段は、まだ LLM の読みが要ります。線形の重みが届かなかったのは、選び方が状況で切りかわるからです。場面ごとの例が少ないうちは、学習するより、意味の近さと人の決まりを組み合わせるほうが確かでした。</p>
+    </article>
+
+    <h3>次の候補：返信を書くモデルのくらべ（12-20）</h3>
+    <p>回帰スイートの試しの部屋 30 × 3 ターンで、同じ指示の全文を Claude Opus 5.5（<code>claude-opus-5-5</code>）にも渡して、<code>gpt-6.1-terra</code> と同じ条件で書かせました。生成元を伏せた 1 位の数です。</p>
+    <div class="chart" id="c-writer"></div>
+    <ul>
+      <li>はじめの返信は 18 対 12 で近いが、中盤以降は 52 対 8 で Claude が強い。前の流れの使い方の差。</li>
+      <li>読みやすさは terra が上（2.74 対 2.18）。Claude は長い（中央値 243 字 対 148 字）。</li>
+      <li>判定役も Claude Opus 5.5（3 人）なので、自分の書き方をひいきしている可能性がある。</li>
+      <li>費用は 1 返信あたり数倍になる。切りかえるかは未定。</li>
+    </ul>
+    <p>このくらべの副産物として、Claude が「指示どうしがぶつかっている箇所」を 4 つ報告し、それを直しました。たとえば、はじめの返信で「窓口を並べない」という指示と「必ず伝える」の指示が衝突していました。</p>
+  </div>
+</section>
+
+<!-- ====================== 自己改善ループ ====================== -->
+<section class="block alt" id="loop">
+  <div class="wrap">
+    <h2><span class="no">6</span>自己改善ループ</h2>
+    <p class="sub">相談者の役 → 読む → 直す → 回帰 → 本番、を 1 相談ごとに回す</p>
+
+    <div class="callout"><p><b>だれが直すか：</b>hotline が自分のコードを書きかえるのではありません。開発を担う AI（Claude Code、Claude Opus 5.5）が、スタッフの決定の範囲で、コード・知識・指示を直します。次の変更は自動では入れず、スタッフに聞きます。</p>
+      <ul>
+        <li>push</li>
+        <li>過去の決定を覆す修正</li>
+        <li>職員への引き継ぎを増やす修正</li>
+        <li>費用がかかること</li>
+      </ul>
+    </div>
+
+    <h3>1 回のループ</h3>
+    <ol class="pipe">
+      <li><b>場面を流す</b><span class="d">台本のシナリオ、または Claude Opus 5.5 が演じる相談者（年齢・状況・性格を持つ人物像）を、本番環境の公開前の部屋で流す。被害の型（デジタル性暴力の 20 型、AV 出演被害、自殺対策など）ごとに、公的資料から場面を組む。</span></li>
+      <li><b>相談者の目で読む</b><span class="d">答えたか・読み違えたか・問いを重ねすぎていないか・責めていないか。各ターンを「続けたいか」0〜3 で付ける。職員の画面の評価ボタン（いいね／よくない＋理由）も、ここで読む。</span></li>
+      <li><b>直す先を選ぶ</b><span class="d">まず知識・守る線・生成時のヒント。全体に効くルールは、取り返せない間違いのときだけ足す（<a href="#principles">3 章</a>）。</span></li>
+      <li><b>回帰と温かさ</b><span class="d">関係するシナリオを 3 回ずつ流して前の版とくらべる。ねぎらい・受けとめ・書きぐせの割合も前後でくらべる（<a href="#bt5">B5</a>、<a href="#bt9">B9</a>）。</span></li>
+      <li><b>本番へ</b><span class="d">テストを通したら本番に入れて、同じ場面で確かめる。並列 4 レーンで、相談者の役が 1 人終わるたびに直して次へ進むこともある。</span></li>
+    </ol>
+
+    <h3>ループで上がった精度</h3>
+    <p class="note">それぞれ、直す前と直した後で同じシナリオを流した結果です。指標と母数はばらばらなので、横に比べず、行ごとに読んでください。</p>
+    <div class="chart" id="c-loopgain"></div>
+
+    <h3>実際の相談が入ってから（12-19〜）</h3>
+    <ul>
+      <li><b>実際の相談中は止める：</b>実際の相談の部屋に 5 分以内の書き込みがあるか、相談者が入力中なら、試しの会話は待つ（30 秒ごとに見直す）。LLM の枠と本番の負荷を取り合わないため。</li>
+      <li><b>終わった相談を読む：</b>相談が終わって 5 分たったら、見張りのプロセスが Claude を起こして読ませる。おかしいところは、<b>言いかえたシナリオで再現して</b>から直す。実際の相談の言葉は開発 PC の手元だけに置き、読み終えたら消す。コミットや報告には言いかえた要約だけを書く。</li>
+      <li><b>記録を残す：</b>直しの表の欄は、見つけたこと・見つけた場・直した先・コミット・確かめ方。重さと「見つけたのはだれか」は人が付ける。</li>
+      <li><b>止まったら知らせる：</b>見張りは数えるたびに心拍を本番に書き、古くなれば職員の画面で赤く知らせる。30 分ごとのタスクが立て直しを試みる。</li>
+    </ul>
+    <p>12-20 の 1 日で終わった相談を読むと、同じ段落が一字一句くり返されていました（脅しのスクリーンショットの段落が 8 室、年齢の問いが 6 室など）。どれも、作った場面では見つかっていなかったものです。</p>
+
+    <div class="callout warn"><p><b>ループの副作用：</b>冷たくなる（B5）、別の型に移る（B9）、ルールが積もって全体が悪くなる（B7）。どれも「直し続けた結果」として起きました。ループの物差しに、正しさだけでなく温かさと書きぐせを入れているのはそのためです。</p></div>
+  </div>
+</section>
+
+
+<!-- ====================== 倫理 ====================== -->
+<section class="block" id="ethics">
+  <div class="wrap">
+    <h2><span class="no">7</span>相談の内容の扱いと倫理</h2>
+    <p class="sub">実際の相談は、学習データとして取り込まない。人の相談員と同じく「次の相談の参考」にするだけ</p>
+
+    <p>hotline の相談は匿名です。それでも相談者の書き込みには、被害の中身、相手の名前、学校や職場など、本人にたどりつける情報が入ることがあります。改善に実際の相談を使うときは、人の相談員が経験から学ぶのと同じ線を引いています。経験は次の相談に生かしますが、個人の話をそのまま外に出すことはしません。</p>
+
+    <div class="grid2">
+      <div class="card">
+        <h4>取り込まないもの</h4>
+        <ul>
+          <li>モデルの学習（ファインチューニング）には使わない。知識の文書・プロンプト・テストのどこにも、実際の相談の文をそのまま入れない。</li>
+          <li>コミット・報告・このページには、言いかえた要約と数だけを書く。部屋の番号や書き込みの文は載せない。</li>
+          <li>グラフの数字は、試しの部屋と、本番のログの集計値だけ。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>参考にするときの手順</h4>
+        <ul>
+          <li>終わった相談を開発の AI が読むときは、開発用の PC の手元にだけ置き、読み終えたら消す。</li>
+          <li>直すときは、同じ<b>形</b>の相談を、別の言葉・別の人物で作りなおした「言いかえたシナリオ」で再現し、そのシナリオで確かめる。</li>
+          <li>直した先は、知識・守る線・生成時のヒントにする。1 件の相談だけに合わせた規則は作らない。</li>
+          <li>直しの重さと「見つけたのはだれか」は人が付ける。月に数件は職員も読む。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>システムの側の守り</h3>
+    <ul>
+      <li><b>LLM に送る前に伏せる：</b>URL・メールアドレス・電話番号・アカウント名・郵便番号は、外部の API に送る前に伏せ字にする。</li>
+      <li><b>本文を出さない記録：</b>職員の操作の記録と集計の画面には、本文を出さない。</li>
+      <li><b>消せる：</b>終わった相談と、送られたファイルを消す仕組みがある。送られた画像は職員の画面でもはじめはぼかして出し、中身だけを消すこともできる。</li>
+      <li><b>相談者への表示：</b>AI が答えていることを常に表示する。職員の名前は相談者の画面に出さない。「すぐに閉じる」ボタンで別のページに切りかえられる。</li>
+      <li><b>実際の相談を優先：</b>実際の相談が動いているあいだは、試しの会話と改善のループを止める。</li>
+      <li><b>AI が決めない：</b>危険の印を外すこと、職員への引き継ぎを増やすこと、過去の決定を覆すことは、AI だけでは決めない。</li>
+    </ul>
+
+    <h3>答えられなかったとき：自己改善の入口</h3>
+    <p>答えられなかったこと、対応がわからなかったことが、そのまま改善の材料になるようにしています。</p>
+    <ol>
+      <li><b>その場で：</b>返信に「言い切れません」「お答えできません」が出たら、知識を選び直して書き直す。それでも答えが無ければ、公的なサイトを検索し、出典つきの 2 通目として送る。</li>
+      <li><b>候補として貯める：</b>知識で答えられなかった質問は、個人情報を伏せて「候補」に貯まる。同じ質問はまとめて数える。</li>
+      <li><b>選び方を確かめる：</b>知識はあっても選ばれなかったときのために、AI の選んだ文書と埋めこみの影を返信ごとに並べて記録し、管理画面で見られるようにする（<a href="#bt10">B10</a>）。</li>
+      <li><b>知識にする：</b>職員が候補に答えを書くと、新しい見出しになる。開発の AI が答えの下書きを作り、職員が確かめて公開する。</li>
+      <li><b>ループで確かめる：</b>言いかえたシナリオで、答えられるようになったかを確かめる（<a href="#loop">6 章</a>）。</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ====================== 評価 ====================== -->
+<section class="block alt" id="eval">
+  <div class="wrap">
+    <h2><span class="no">8</span>評価の方法</h2>
+    <p class="sub">支援の質は 1 つの数字にならない。性質のちがう物差しを並べる</p>
+    <table class="t">
+      <thead><tr><th>物差し</th><th>中身</th><th>何に効くか</th></tr></thead>
+      <tbody>
+        <tr><td>回帰スイート</td><td>34 シナリオ × 3 回 = 102。相談者の書き込みは固定し、各ターンの条件（言うべき文、言ってはいけない文、問いの種類）で合否を出す。本番環境の公開前の部屋で並列 3。1 周 約 2.5 時間、約 1,400 円。</td><td>前に通っていた場面が落ちていないか</td></tr>
+        <tr><td>相談者の役</td><td>Claude Opus 5.5 が人物像を演じて会話を最後まで通し、各ターンに「続けたいか」0〜3 を付ける。</td><td>会話を通した体験。くり返し・取り消し・聞き直し</td></tr>
+        <tr><td>伏せたくらべ</td><td>同じ会話の続きを複数の方式で書かせ、判定役 3 人が生成元を伏せて 5 項目 × 0〜3 点を付ける。</td><td>作りやモデルを変える判断</td></tr>
+        <tr><td>方針スキャン</td><td>使わない言葉、「あなたは悪くない」型、前の発言の取り消し、太字、聞かれていない警察への言及などを数える。</td><td>守る線の違反</td></tr>
+        <tr><td>温かさ・書きぐせ</td><td>ねぎらい・受けとめの割合と、書き出しの型を日ごとに数える。</td><td>ループの副作用（B5・B9）</td></tr>
+        <tr><td>影の実行</td><td>本番で新旧の作りを並べて走らせ（相談者には旧）、ちがいを記録する。</td><td>作りの切りかえ</td></tr>
+        <tr><td>職員の評価</td><td>職員の画面の返信ごとに、いいね／わかりにくい／よくない（理由つき）。</td><td>人の目でしか見つからない間違い</td></tr>
+      </tbody>
+    </table>
+    <p class="note">判定のぶれ：同じ設定でも、流すたびに ±5 回ほど（102 中）結果が動きます。1 回の点数だけで修正の良し悪しを決めず、関係するシナリオを 3 回ずつ流してくらべます。</p>
+  </div>
+</section>
+
+<!-- ====================== 安全 ====================== -->
+<section class="block" id="safety">
+  <div class="wrap">
+    <h2><span class="no">9</span>安全のしくみ（ハードガード）</h2>
+    <p class="sub">取り返せない間違いだけを、プログラムが止める</p>
+    <p>ガードは返信の文を書きかえません。当たったら、理由を 1 文添えて LLM に 1 回だけ書き直させます。現在、次のような場面を見ています（条件の詳細と語のリストは非公開）。</p>
+    <div class="grid2">
+      <div class="card">
+        <h4>命と安全</h4>
+        <ul>
+          <li>死にたい気持ちが書かれたら、窓口を 1 つだけ伝える。くだけた書き方も拾い、打ち消し（「死にたいわけじゃない」）は除く。</li>
+          <li>身の危険があるときは、手続きより先に安全を聞く。</li>
+          <li>危機のターンには、聞かれていない手続き・法律の段落を書かない。</li>
+          <li>自殺を「成功」「失敗」という言葉で書かない。</li>
+          <li>避難先の名前を書かない。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>事実と方針</h4>
+        <ul>
+          <li>知識にも会話にも無い電話番号を書かない。</li>
+          <li>職員が同行・交渉・代行すると書く文には、同じ文の中に面談の条件を入れる。</li>
+          <li>18 歳未満がお金を介して大人に会おうとしているときは、責めずに「会いに行かないでほしい」と伝える。</li>
+          <li>金銭を求める脅しは、特殊詐欺と同じ手口であることを先に伝える。</li>
+          <li>暴力は無いと書いた人に、DV を前提にした文を書かない。</li>
+          <li>18 歳未満に「親に話さなくて大丈夫」と書かず、信頼できるほかの大人を示す。</li>
+        </ul>
+      </div>
+    </div>
+    <h3>汎用の LLM の「安全な言い方」が、被害者支援では害になる例</h3>
+    <p>実装の中でいちばん価値があったのは、汎用の LLM がよかれと思って書く言い方のうち、支援の現場では逆効果になるものを、1 つずつ言葉にしたことです。</p>
+    <table class="t">
+      <thead><tr><th>LLM が書きがちなこと</th><th>支援の考え方</th></tr></thead>
+      <tbody>
+        <tr><td>「あなたは悪くない」</td><td>悪いのは、それを行った人。責任の所在を言葉にする。</td></tr>
+        <tr><td>困りごとごとに窓口を並べる</td><td>たらい回しになる。困難は記録し、ここで一緒に考える。</td></tr>
+        <tr><td>「まず警察に相談を」</td><td>警察は法と証拠にもとづいて動く。聞かれていなければ、軽くすすめない。</td></tr>
+        <tr><td>18 歳未満に「親に無理に話さなくて大丈夫」</td><td>間違い。親に話せないなら、ほかの信頼できる大人へ。</td></tr>
+        <tr><td>法律の説明だけで終える</td><td>いまできることを 2〜3 つ示して選んでもらう。法律の限界は認めて謝る。</td></tr>
+        <tr><td>危険な行動をやめさせようとする</td><td>自傷として受けとめる。心配は 1 回伝え、また書いてと伝える。</td></tr>
+        <tr><td>「落ち着いたら、どうなっていたいですか」</td><td>先のことではなく、いまいちばん不安なことを聞く。</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ====================== 知識 ====================== -->
+<section class="block alt" id="knowledge">
+  <div class="wrap">
+    <h2><span class="no">10</span>職員が書く知識：手引きの形</h2>
+    <p class="sub">文章のまま書けて、プログラムが決定的に読める記法</p>
+    <p>知識の 1 見出しは、9 つの節で書きます。</p>
+    <ul>
+      <li>使うとき／使わないとき</li>
+      <li>必ず言うこと／言ってよいこと／言わないこと</li>
+      <li>聞くこと／こう聞かれたら</li>
+      <li>あわせて使う見出し</li>
+      <li>スタッフに知らせること</li>
+    </ul>
+    <p>記号の意味は固定です。公開するとき、プログラムがこれを式の木（JSON）に変えます。</p>
+    <div class="grid2">
+      <div>
+        <table class="t">
+          <thead><tr><th>記号</th><th>意味</th></tr></thead>
+          <tbody>
+            <tr><td><code>■</code></td><td>節の見出し</td></tr>
+            <tr><td><code>- </code></td><td>項目 1 つ。続きの行は上の項目につながる</td></tr>
+            <tr><td><code>：</code>（全角）</td><td>「条件：中身」の区切り。1 項目に 1 回。年齢の条件はプログラムが、それ以外は LLM が判定する</td></tr>
+            <tr><td><code>［ ］</code></td><td>添え書き：［1 回だけ］［2 回まで］［必ず聞く］</td></tr>
+            <tr><td><code>→</code></td><td>「こう聞かれたら」の答え。「 」の中はそのまま送る文、外は LLM への指示</td></tr>
+            <tr><td><code>[[name]]</code></td><td>ほかの見出しへの参照</td></tr>
+            <tr><td><code># </code></td><td>コメント（LLM には渡さない）</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+<pre class="ex"><span class="c"># 架空の例です（実際の知識ではありません）</span>
+<span class="h">■ 使うとき</span>
+- 脅しのメッセージが届いていると書かれたとき
+<span class="h">■ 必ず言うこと</span>
+- 届いたメッセージは消さずに、スクリーン
+  ショットで残しておくと、あとで相談する
+  ときに役立ちます。
+<span class="h">■ 言ってよいこと</span>
+- 16 歳未満のとき：
+  信頼できる大人にも見てもらえると安心です。
+  ［1 回だけ］
+<span class="h">■ 聞くこと</span>
+- そのメッセージは、いまも届いていますか。
+  ［必ず聞く］
+  続いているかで、急ぐかどうかが変わるためです。
+<span class="h">■ こう聞かれたら</span>
+- 返信したほうがいい？ → <span class="s">「返事はしないでおきましょう。」</span>
+<span class="h">■ あわせて使う見出し</span>
+- [[threat_screenshot]]</pre>
+      </div>
+    </div>
+    <ul>
+      <li>「聞くこと」は本文に混ぜず、選ばれた見出しの問いから 1 返信に 1 つだけ渡す。［必ず聞く］のある問いを先にする。</li>
+      <li>編集画面は記法の外れをその場で知らせ、節・条件・添え書きの挿入ボタンを持つ。職員はマークアップを覚えなくてよい。</li>
+      <li>公開の前に「公開前の試験会話」で、下書きと公開中の版を並べてくらべられる。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ====================== 限界 ====================== -->
+<section class="block" id="limits">
+  <div class="wrap">
+    <h2><span class="no">11</span>課題とこれから</h2>
+    <ul>
+      <li><b>判定の多くが LLM：</b>伏せたくらべの判定と相談者の役は、Claude Opus 5.5 が行っています。Claude 自身が書いた返信をひいきするおそれもあります。人（職員・外部の研究者）による判定で確かめるのが次の課題です。</li>
+      <li><b>実際の相談はまだ少ない：</b>試運転は 12-19 からです。負担がどれだけ減ったか、相談者に届いたかは、まだ示せません。</li>
+      <li><b>回帰スイートは台本：</b>相談者の書き込みを固定しているので、返信の流れが変わると台本とずれます。落ちたら、まず台本の条件が古くないかを見ます。</li>
+      <li><b>数え方の限り：</b>ねぎらいや書きぐせは正規表現で数えたもので、言いかえは漏れています。</li>
+      <li><b>知識の選び方：</b>文書の段を埋めこみの影に切りかえるかは、実際の相談の数字がたまってからスタッフが決めます。見出しの段は LLM のままで、埋めこみは上位 12 で 27% と届きません。全部の文書に実際の相談の例が数件ずつそろったら、学習を使う形をもう一度試します（<a href="#bt10">B10</a>）。「通知文を作りたい」のように、したいことで決まる文書は、学習より決まりで入れるほうが確かです。</li>
+      <li><b>相談者の像を 1 か所に持つ：</b>スタッフの言葉では「知識の黒板」。聞き取り記録で一部は形になりましたが、出どころ・確からしさ・時点つきの像には、まだなっていません。</li>
+    </ul>
+    <p>この記録は、ぱっぷすの活動報告会で、より詳しい報告としてまとめる予定です。</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>hotline は <a href="https://www.paps.jp/">特定非営利活動法人ぱっぷす</a> が運用しています。チャット相談は <a href="https://hotline.paps.jp/">hotline.paps.jp</a> から。</p>
+    <p>このページの数字は 2026-12-20 時点のものです。ソースコードは現在公開していません。 · <a href="https://paps-jp.github.io/">ぱっぷすラボ</a></p>
+  </div>
+</footer>
+
+<noscript><style>.chart{display:none}</style></noscript>
+<script>
+(function(){
+"use strict";
+var TEAL="#009B9A", CORAL="#d97a5c", INK="#1f2733", MUT="#5b6b80", GRID="#e9eef3", SURF="#ffffff";
+var NS="http://www.w3.org/2000/svg";
+var tip=document.getElementById("tip");
+function el(n,a,p){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+function txt(p,x,y,s,o){o=o||{};var t=el("text",{x:x,y:y,"font-size":o.fs||12,fill:o.fill||MUT,"text-anchor":o.anchor||"start","font-weight":o.fw||400,"dominant-baseline":o.base||"auto",stroke:SURF,"stroke-width":o.halo===0?0:3,"paint-order":"stroke","stroke-linejoin":"round"},p);t.textContent=s;return t;}
+function showTip(html,x,y){tip.innerHTML=html;tip.style.opacity=1;var w=tip.offsetWidth,h=tip.offsetHeight;var L=Math.min(x+14,window.innerWidth-w-8),T=y-h-12;if(T<8)T=y+16;tip.style.left=L+"px";tip.style.top=T+"px";}
+function hideTip(){tip.style.opacity=0;}
+function bindTip(g,html){g.setAttribute("tabindex","0");g.setAttribute("class","mk");g.setAttribute("role","img");g.setAttribute("aria-label",html.replace(/<[^>]+>/g," "));
+  g.addEventListener("mousemove",function(e){showTip(html,e.clientX,e.clientY);});g.addEventListener("mouseleave",hideTip);
+  g.addEventListener("focus",function(){var r=g.getBoundingClientRect();showTip(html,r.left+r.width/2,r.top);});g.addEventListener("blur",hideTip);}
+// 下が角ばり・先端だけ 4px の丸みの棒 (縦)
+function colPath(x,y0,w,h){var r=Math.min(4,h,w/2);if(h<=0)return "";var y=y0-h;return "M"+x+","+y0+"V"+(y+r)+"Q"+x+","+y+" "+(x+r)+","+y+"H"+(x+w-r)+"Q"+(x+w)+","+y+" "+(x+w)+","+(y+r)+"V"+y0+"Z";}
+// 横の棒 (左が基線)
+function barPath(x0,y,len,h){var r=Math.min(4,len,h/2);if(len<=0)return "";var x=x0+len;return "M"+x0+","+y+"H"+(x-r)+"Q"+x+","+y+" "+x+","+(y+r)+"V"+(y+h-r)+"Q"+x+","+(y+h)+" "+(x-r)+","+(y+h)+"H"+x0+"Z";}
+function head(box,o){box.innerHTML="";if(o.title){var t=document.createElement("p");t.className="ttl";t.textContent=o.title;box.appendChild(t);}if(o.cap){var c=document.createElement("p");c.className="cap";c.textContent=o.cap;box.appendChild(c);}
+  if(o.legend){var lg=document.createElement("div");lg.className="legend";o.legend.forEach(function(l){var s=document.createElement("span");s.innerHTML='<i style="background:'+l[1]+'"></i>'+l[0];lg.appendChild(s);});box.appendChild(lg);}}
+function table(box,cols,rows){var d=document.createElement("details");d.className="tbl";var s=document.createElement("summary");s.textContent="表で見る";d.appendChild(s);
+  var t=document.createElement("table");t.className="t";var h="<thead><tr>"+cols.map(function(c,i){return "<th"+(i?' class="n"':"")+">"+c+"</th>";}).join("")+"</tr></thead><tbody>";
+  rows.forEach(function(r){h+="<tr>"+r.map(function(c,i){return "<td"+(i?' class="n"':"")+">"+c+"</td>";}).join("")+"</tr>";});t.innerHTML=h+"</tbody>";d.appendChild(t);box.appendChild(d);}
+
+/* 横棒 (1 系列か 2 系列) */
+function hbars(id,o){var box=document.getElementById(id);if(!box)return;head(box,o);
+  var W=box.clientWidth||640, narrow=W<560, labW=narrow?0:Math.min(o.labW||200,W*0.42), right=46, bh=16, gap=2, rowGap=narrow?30:14;
+  var ser=o.series||[{key:"v",color:TEAL}], n=ser.length, rowH=n*bh+(n-1)*gap;
+  var H=o.rows.length*(rowH+rowGap)+24+(narrow?16:0), x0=narrow?0:labW+8, pw=W-x0-right;
+  var svg=el("svg",{width:W,height:H,viewBox:"0 0 "+W+" "+H,role:"group","aria-label":o.title||""},null);
+  var max=o.max;
+  // 目盛り
+  (o.ticks||[0,max/2,max]).forEach(function(v){var x=x0+pw*v/max;el("line",{x1:x,x2:x,y1:0,y2:H-20,stroke:GRID,"stroke-width":1},svg);txt(svg,x,H-6,(o.fmt||String)(v),{anchor:"middle",fs:11});});
+  if(o.ref){var rx=x0+pw*o.ref.v/max;el("line",{x1:rx,x2:rx,y1:-4,y2:H-20,stroke:MUT,"stroke-width":1.5,"stroke-dasharray":"6 4"},svg);txt(svg,rx+4,8,o.ref.label,{fs:11});}
+  o.rows.forEach(function(r,i){var y=i*(rowH+rowGap)+4+(narrow?18:0);
+    if(narrow)txt(svg,0,y-6,r.label,{fill:INK,fs:12.5});else txt(svg,labW,y+rowH/2,r.label,{anchor:"end",fill:INK,fs:12.5,base:"middle"});
+    ser.forEach(function(s,j){var v=r[s.key];if(v==null)return;var by=y+j*(bh+gap),len=pw*v/max;
+      var g=el("g",{},svg);el("rect",{class:"hit",x:x0,y:by-1,width:pw,height:bh+2,fill:"transparent"},g);
+      el("path",{d:barPath(x0,by,Math.max(len,1),bh),fill:(r.color&&n===1)?r.color:s.color},g);
+      txt(g,x0+len+6,by+bh/2,(o.fmt||String)(v),{fill:INK,fs:12,base:"middle",fw:600});
+      bindTip(g,"<b>"+r.label+"</b>"+(s.name?"<br>"+s.name:"")+"：" +(o.fmt||String)(v)+(r.tip?"<br>"+r.tip:""));});
+  });
+  box.appendChild(svg);
+  table(box,["項目"].concat(ser.map(function(s){return s.name||o.unit||"値";})),o.rows.map(function(r){return [r.label].concat(ser.map(function(s){return r[s.key]==null?"—":(o.fmt||String)(r[s.key]);}));}));
+}
+
+/* 縦棒 */
+function cols(id,o){var box=document.getElementById(id);if(!box)return;head(box,o);
+  var W=box.clientWidth||640,H=o.h||220,top=22,bot=o.bot||40,left=36,right=o.ref?64:12,ph=H-top-bot,pw=W-left-right;
+  var svg=el("svg",{width:W,height:H,viewBox:"0 0 "+W+" "+H,role:"group","aria-label":o.title||""},null);
+  var max=o.max,n=o.data.length,slot=pw/n,bw=Math.min(o.bw||24,slot-2);
+  o.ticks.forEach(function(v){var y=top+ph-ph*v/max;el("line",{x1:left,x2:W-right,y1:y,y2:y,stroke:GRID,"stroke-width":1},svg);txt(svg,left-6,y,(o.fmt||String)(v),{anchor:"end",fs:11,base:"middle"});});
+  o.data.forEach(function(d,i){var cx=left+slot*i+slot/2,h=ph*d.v/max,x=cx-bw/2,y0=top+ph;
+    var g=el("g",{},svg);el("rect",{class:"hit",x:left+slot*i,y:top-14,width:slot,height:ph+14,fill:"transparent"},g);
+    if(d.lo!=null){var yl=top+ph-ph*d.lo/max,yh=top+ph-ph*d.v/max;el("rect",{x:x,y:yh,width:bw,height:Math.max(yl-yh,3),rx:4,fill:d.color||TEAL,"fill-opacity":d.op||1},g);}
+    else el("path",{d:colPath(x,y0,bw,h),fill:d.color||TEAL,"fill-opacity":d.op||1},g);
+    if(d.mark){txt(g,cx,top+ph-h-6,d.mark,{anchor:"middle",fill:INK,fs:11.5,fw:700});}
+    else if(o.labelAll||d.lab){txt(g,cx,top+ph-h-6,d.lab||(o.fmt||String)(d.v),{anchor:"middle",fill:INK,fs:12,fw:600});}
+    if(o.xEvery?((i%o.xEvery)===0):true){var xl=txt(svg,cx,H-bot+16,d.x,{anchor:"middle",fs:11});if(d.x2)txt(svg,cx,H-bot+30,d.x2,{anchor:"middle",fs:10.5});}
+    bindTip(g,"<b>"+(d.full||d.x)+"</b>："+(d.lab||(o.fmt||String)(d.v))+(d.tip?"<br>"+d.tip:""));});
+  if(o.ref){var ry=top+ph-ph*o.ref.v/max;el("line",{x1:left,x2:W-right,y1:ry,y2:ry,stroke:MUT,"stroke-width":1.5,"stroke-dasharray":"6 4"},svg);txt(svg,W-right+6,ry,o.ref.label,{fs:11.5,fill:MUT,base:"middle"});}
+  box.appendChild(svg);
+  if(o.noTable!==true)table(box,[o.xName||"項目",o.unit||"値"],o.data.map(function(d){return [d.full||d.x,d.lab||(o.fmt||String)(d.v)];}));
+}
+
+/* 傾き (人物像 6 人 × 3 段) */
+function slope(id,o){var box=document.getElementById(id);if(!box)return;head(box,o);
+  var W=box.clientWidth||640,H=260,top=20,bot=34,left=40,right=W<560?80:150,ph=H-top-bot,pw=W-left-right,st=o.stages.length;
+  var svg=el("svg",{width:W,height:H,viewBox:"0 0 "+W+" "+H,role:"group","aria-label":o.title},null);
+  var lo=o.min,hi=o.max;function Y(v){return top+ph-(v-lo)/(hi-lo)*ph;}function X(i){return left+pw*i/(st-1);}
+  o.ticks.forEach(function(v){el("line",{x1:left,x2:left+pw,y1:Y(v),y2:Y(v),stroke:GRID},svg);txt(svg,left-6,Y(v),v.toFixed(1),{anchor:"end",fs:11,base:"middle"});});
+  var nar=W<560;o.stages.forEach(function(s,i){var an=i===0?"start":i===st-1?"end":"middle",xx=X(i)+(i===0?-left+4:i===st-1?right-4:0);
+    if(nar&&s.indexOf("+ ")===0){txt(svg,X(i),H-20,"+",{anchor:"middle",fs:11,fill:INK});txt(svg,X(i),H-6,s.slice(2),{anchor:"middle",fs:10.5,fill:INK});}
+    else txt(svg,X(i),H-12,s,{anchor:"middle",fs:nar?10.5:11.5,fill:INK});});
+  o.people.forEach(function(p){var d="";p.v.forEach(function(v,i){d+=(i?"L":"M")+X(i)+","+Y(v);});el("path",{d:d,fill:"none",stroke:"#9fb0bd","stroke-width":1.5,"stroke-linejoin":"round","stroke-linecap":"round"},svg);
+    p.v.forEach(function(v,i){var g=el("g",{},svg);el("circle",{class:"hit",cx:X(i),cy:Y(v),r:9,fill:"transparent"},g);el("circle",{cx:X(i),cy:Y(v),r:4,fill:"#9fb0bd",stroke:SURF,"stroke-width":2},g);bindTip(g,"<b>"+p.name+"</b><br>"+o.stages[i]+"："+v.toFixed(2));});});
+  var a=o.avg,d="";a.forEach(function(v,i){d+=(i?"L":"M")+X(i)+","+Y(v);});el("path",{d:d,fill:"none",stroke:TEAL,"stroke-width":3,"stroke-linejoin":"round","stroke-linecap":"round"},svg);
+  a.forEach(function(v,i){var g=el("g",{},svg);el("circle",{class:"hit",cx:X(i),cy:Y(v),r:11,fill:"transparent"},g);el("circle",{cx:X(i),cy:Y(v),r:6,fill:TEAL,stroke:SURF,"stroke-width":2},g);
+    txt(g,X(i)+(i===0?-8:i===st-1?8:0),Y(v)+(i===0?20:-12),v.toFixed(2),{anchor:i===0?"end":i===st-1?"start":"middle",fill:INK,fs:12.5,fw:700});bindTip(g,"<b>6 人の平均</b><br>"+o.stages[i]+"："+v.toFixed(2));});
+  if(W<560){txt(svg,X(st-1)+10,Y(a[st-1])+16,"平均",{fill:INK,fs:11.5,fw:700});}
+  else{txt(svg,X(st-1)+48,Y(a[st-1])-12,"← 6 人の平均",{fill:INK,fs:12,fw:700});txt(svg,X(st-1)+14,Y(o.min+0.15),"灰色の線：1 人ずつ",{fs:11});}
+  box.appendChild(svg);
+  table(box,["人物像"].concat(o.stages),o.people.map(function(p){return [p.name].concat(p.v.map(function(v){return v.toFixed(2);}));}).concat([["平均"].concat(a.map(function(v){return v.toFixed(2);}))]));
+}
+
+/* 100% の分かれた棒 */
+function seg(id,o){var box=document.getElementById(id);if(!box)return;head(box,o);var tot=o.parts.reduce(function(s,p){return s+p.v;},0);
+  var bar=document.createElement("div");bar.className="seg";bar.setAttribute("role","img");bar.setAttribute("aria-label",o.parts.map(function(p){return p.name+" "+p.v+"件";}).join("、"));
+  o.parts.forEach(function(p){var d=document.createElement("div");d.style.flex=p.v;d.style.background=p.color;d.textContent=p.v+" 件";d.tabIndex=0;
+    var h="<b>"+p.name+"</b>："+p.v+" 件（"+Math.round(p.v/tot*100)+"%）";d.addEventListener("mousemove",function(e){showTip(h,e.clientX,e.clientY);});d.addEventListener("mouseleave",hideTip);
+    d.addEventListener("focus",function(){var r=d.getBoundingClientRect();showTip(h,r.left+r.width/2,r.top);});d.addEventListener("blur",hideTip);bar.appendChild(d);});
+  box.appendChild(bar);table(box,["書き手","1 位の数"],o.parts.map(function(p){return [p.name,p.v+" 件"];}));}
+
+function pct(v){return v+"%";}
+function draw(){
+  // コミット (日ごと)
+  var raw="11-24 17;11-25 37;11-26 28;11-27 20;11-28 53;11-29 60;11-30 54;12-01 200;12-02 78;12-03 49;12-04 40;12-05 63;12-06 91;12-07 36;12-08 57;12-09 24;12-10 34;12-11 59;12-12 43;12-13 119;12-14 54;12-15 42;12-16 23;12-17 93;12-18 82;12-19 54;12-20 85";
+  var marks={"11-24":"B1","11-27":"B2","12-01":"B3","12-13":"B4","12-16":"B5·6","12-18":"B7","12-19":"B8·10","12-20":"B9"};
+  cols("c-commits",{title:"1 日のコミット数（2026-11-24〜12-20、合計 1,595）",max:200,ticks:[0,50,100,150,200],h:230,bw:16,xEvery:3,xName:"日付",unit:"コミット",
+    data:raw.split(";").map(function(s){var a=s.split(" ");return {x:a[0],full:"2026-"+a[0],v:+a[1],mark:marks[a[0]],tip:marks[a[0]]?"転換点 "+marks[a[0]]:""};})});
+  // ねぎらい
+  cols("c-warm",{title:"ねぎらいの言葉がある返信の割合（はじめの返信を除く）",cap:"左の 3 本は本番の試しの部屋の範囲（下端〜上端）、右の 1 本は直したあとの実演 8 シナリオ",max:30,ticks:[0,10,20,30],fmt:pct,h:240,bw:44,bot:48,xName:"期間",unit:"ねぎらいの割合",
+    data:[{x:"11-24〜12-02",x2:"初期",v:28,lo:20,lab:"20〜28%",color:TEAL,tip:"字数 130〜180"},
+          {x:"12-03〜12-10",x2:"削除ルール追加",v:7,lo:1,lab:"1〜7%",color:CORAL,tip:"受けとめは気持ちのときだけ、評価してほめる文を外す、を入れた"},
+          {x:"12-11〜12-16",x2:"モデル変更後",v:2.3,lo:0.4,lab:"0.4〜2.3%",color:CORAL,tip:"返信のモデルを gpt-6.1-terra に変更。字数 113〜131"},
+          {x:"12-17 直したあと",x2:"実演 8 シナリオ",v:25,lab:"25%",color:TEAL,op:.75,tip:"足す側の指示 (間隔 1〜3 通) に変更"}]});
+  // 条件の判定
+  cols("c-expr",{title:"条件つきの指示を守れた数（18 シナリオ × 3 回 = 54）",max:54,ticks:[0,18,36,54],h:220,bw:44,bot:48,labelAll:true,xName:"方式",unit:"正解",
+    data:[{x:"文章のまま",x2:"いまの知識",v:46,color:CORAL},{x:"条件式を渡す",x2:"IF / AND / NOT",v:48,color:CORAL},{x:"分けて判定",x2:"組み立ては PG",v:54,color:TEAL,full:"原子条件を LLM が判定、組み立てはプログラム"}]});
+  // A/B/C
+  hbars("c-abc",{title:"伏せたくらべ：「この相談を続けたいか」の平均（0〜3）",cap:"90 ターン、判定役 3 人。合計点（15 点満点）は A 13.0・B 12.6・C 9.1",max:3,ticks:[0,1,2,3],fmt:function(v){return (+v).toFixed(2).replace(/\.00$/,"");},labW:230,unit:"続けたいか",
+    rows:[{label:"A 制約なし（役割の 1 文だけ）",v:2.66,color:TEAL},{label:"B 制約なし + 同じ知識",v:2.49,color:TEAL},{label:"C 当時の本番（ルールを重ねた作り）",v:0.92,color:CORAL,tip:"90 件中 83 件で最下位"}]});
+  // 人物像
+  slope("c-persona",{title:"相談者の役 6 人の「続けたいか」（0〜3、会話を通した平均）",cap:"太い線が 6 人の平均、灰色の線が 1 人ずつ",stages:["当時の本番","+ 守る線・持ち越し","+ 記録・選び直し"],min:1,max:2.4,ticks:[1.0,1.4,1.8,2.2],avg:[1.46,1.73,2.01],
+    people:[{name:"16 歳・学校",v:[1.23,2.08,2.08]},{name:"38 歳・配偶者",v:[1.57,1.69,1.85]},{name:"22 歳・金銭を介した関係",v:[1.43,1.73,2.14]},{name:"19 歳・AV 撮影の前",v:[1.57,1.71,1.86]},{name:"24 歳・動画サイト",v:[1.36,1.62,2.00]},{name:"20 歳・マッチングアプリ",v:[1.62,1.57,2.15]}]});
+  // 回帰
+  cols("c-regress",{title:"作りかえの日の回帰スイート（102 回中の合格）",cap:"同じ日のうちに、抜けていた安全の部品を戻しながら 5 回流した",max:102,ticks:[0,25,50,75,100],h:230,bw:36,labelAll:true,xName:"回",unit:"合格",
+    ref:{v:91,label:"前の作り 91"},
+    data:[{x:"1 回め",v:81},{x:"2 回め",v:85},{x:"3 回め",v:91},{x:"4 回め",v:92},{x:"5 回め",v:93}]});
+  // 必ず言う文
+  hbars("c-must",{title:"渡した「必ず言う文」が返信に出た割合",cap:"本番ログ 2 日分。同じ文どうしでくらべた",max:100,ticks:[0,25,50,75,100],fmt:pct,labW:210,unit:"出た割合",
+    rows:[{label:"選んだ順の 1〜3 番め",v:60,color:TEAL},{label:"4 番め以降",v:24,color:CORAL},{label:"渡した見出しが 5 つ以下",v:74,color:TEAL},{label:"6 つ以上",v:41,color:CORAL}]});
+  // 書きぐせ
+  hbars("c-voice",{title:"書き出しの型（言いかえた 6 シナリオで流し直し）",max:40,ticks:[0,10,20,30,40],fmt:pct,labW:220,legend:[["直す前",CORAL],["直した後",TEAL]],
+    series:[{key:"b",name:"直す前",color:CORAL},{key:"a",name:"直した後",color:TEAL}],
+    rows:[{label:"はじめの文が「〜のですね。」",b:35,a:10},{label:"はじめの文が「〜ですよね」など",b:17,a:3}]});
+  // 書き手
+  seg("c-writer",{title:"返信の書き手のくらべ：1 位になった数（90 件中）",cap:"残りは同点など。判定は Claude Opus 5.5 の 3 人",parts:[{name:"Claude（claude-opus-5-5）",v:70,color:TEAL},{name:"terra（gpt-6.1-terra）",v:20,color:CORAL}]});
+  // 知識の文書選び
+  hbars("c-docpick",{title:"欠かせない見出しの文書を落とした返信の割合（低いほどよい）",cap:"161 台本・1,262 返信。判定役 gpt-6.2-sol が選んだものを見ずに決めた。6 文書を選ぶ",max:25,ticks:[0,5,10,15,20,25],fmt:pct,labW:250,unit:"落とした割合",
+    rows:[{label:"いつも同じ 6 文書",v:22.9,color:CORAL},{label:"人の表 + 固定 2 文書",v:18.2,color:CORAL},{label:"埋めこみだけ",v:17.3,color:CORAL},{label:"AI の 1 段め（gpt-6-luna）",v:10.2,color:CORAL},{label:"表 + 固定 + 埋めこみ（影）",v:5.2,color:TEAL},{label:"AI と影の和",v:1.1,color:TEAL}]});
+  // ループで上がった精度
+  hbars("c-loopgain",{title:"自己改善ループの前後",max:100,ticks:[0,25,50,75,100],fmt:pct,labW:250,legend:[["直す前",CORAL],["直した後",TEAL]],
+    series:[{key:"b",name:"直す前",color:CORAL},{key:"a",name:"直した後",color:TEAL}],
+    rows:[{label:"回帰スイート（作りかえの日）",b:79,a:91,tip:"81/102 → 93/102"},
+          {label:"画像の聞き取り 10 シナリオ × 3",b:90,a:100,tip:"27/30 → 30/30"},
+          {label:"知識の条件判定 54 問",b:85,a:100,tip:"46/54 → 54/54"},
+          {label:"「続けたいか」(3 点満点を 100%)",b:49,a:67,tip:"1.46 → 2.01"},
+          {label:"ねぎらいがある返信",b:1,a:25,tip:"1% 前後 → 25%（実演）"}]});
+}
+var t0;draw();window.addEventListener("resize",function(){clearTimeout(t0);t0=setTimeout(draw,150);});
+})();
+</script>
+</body>
+</html>
