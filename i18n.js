@@ -5,7 +5,7 @@
   const dict = {
     ja: {
       'doc.title': 'ぱっぷすラボ — PAPS-Lab',
-      'doc.description': 'ぱっぷすラボ (PAPS-Lab) は、特定非営利活動法人ぱっぷす (PAPS) の支援活動から生まれたツール・Web サービスを公開する場です。Paprika・PAssist・netscan・Pipeline・whenly・短縮URL/QR・セキュファイル便・payroll-api・Pinion を公開中。',
+      'doc.description': 'ぱっぷすラボ (PAPS-Lab) は、特定非営利活動法人ぱっぷす (PAPS) の支援活動から生まれたツール・Web サービスを公開する場です。Paprika・PAssist・netscan・Pipeline・whenly・短縮URL/QR・セキュファイル便・payroll-api・Pinion・hotline を公開中。',
 
       'nav.brand': 'ぱっぷすラボ',
       'nav.projects': 'プロジェクト',
@@ -92,6 +92,15 @@
       'pinion.feat2': 'Object Lock / バージョン管理 / ゴミ箱でデータを守る',
       'pinion.feat3': '分散構成はイレイジャーコーディングで自動修復',
 
+      'hotline.sub': 'ホットライン',
+      'hotline.tag': 'LLM チャット相談 / 技術報告',
+      'hotline.desc': '性的な画像の被害の相談に答える<strong>Web チャット相談 AI</strong>の設計と改善の記録です。ルールを重ねた作りが制約なしの LLM に負けたこと、埋めこみによる知識の選び方、自己改善ループなど、27 日間の転換点を数字とともにまとめました。ソースコードは現在公開していません。',
+      'hotline.feat1': '2026-12-19 から実際の相談現場で使用',
+      'hotline.feat2': 'OpenAI と Anthropic のモデルを係ごとに使い分け',
+      'hotline.feat3': '転換点・評価・倫理を日本語と英語で公開',
+      'hotline.href': 'hotline/',
+      'hotline.cta.report': '技術報告を読む',
+      'hotline.cta.chat': 'チャット相談を開く',
       'common.cta.site': 'サイトを開く',
 
       'paps.title': '運営団体 — <span class="accent">特定非営利活動法人ぱっぷす</span>',
@@ -119,7 +128,7 @@
 
     en: {
       'doc.title': 'PAPS-Lab — Tools from the front line of survivor support',
-      'doc.description': 'PAPS-Lab open-sources tools and web services born out of the support work of PAPS, a Japanese non-profit. Currently publishing Paprika, PAssist, netscan, Pipeline, whenly, a URL shortener + QR, Secufile-bin, payroll-api, and Pinion.',
+      'doc.description': 'PAPS-Lab open-sources tools and web services born out of the support work of PAPS, a Japanese non-profit. Currently publishing Paprika, PAssist, netscan, Pipeline, whenly, a URL shortener + QR, Secufile-bin, payroll-api, Pinion, and hotline.',
 
       'nav.brand': 'PAPS-Lab',
       'nav.projects': 'Projects',
@@ -206,6 +215,15 @@
       'pinion.feat2': 'Object Lock, versioning, and trash keep data safe',
       'pinion.feat3': 'Erasure-coded distributed cluster with self-healing',
 
+      'hotline.sub': 'hotline',
+      'hotline.tag': 'LLM chat counseling / Technical report',
+      'hotline.desc': 'The design and improvement log of a <strong>web-chat counseling AI</strong> for people harmed by sexual images. It covers how a rule-stacked build lost to an unconstrained LLM, embedding-based knowledge selection, and the self-improvement loop: the breakthroughs of 27 days, with the numbers. The source code is not public at this time.',
+      'hotline.feat1': 'In use in actual counseling work since 2026-12-19',
+      'hotline.feat2': 'OpenAI and Anthropic models, each assigned its own role',
+      'hotline.feat3': 'Breakthroughs, evaluation, and ethics, in English and Japanese',
+      'hotline.href': 'hotline/en/',
+      'hotline.cta.report': 'Read the report',
+      'hotline.cta.chat': 'Open the chat',
       'common.cta.site': 'Visit site',
 
       'paps.title': 'Operated by <span class="accent">PAPS</span>',
