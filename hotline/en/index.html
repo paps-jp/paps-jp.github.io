@@ -43,6 +43,10 @@ code{background:#eef3f4;border-radius:5px;padding:1px 5px}
 .nav .links a:hover{color:var(--teal-d)}
 .nav .lang{flex:none;font-size:12.5px;font-weight:700;color:var(--teal-d);border:1px solid var(--teal);border-radius:999px;padding:4px 12px;text-decoration:none;white-space:nowrap}
 .nav .lang:hover{background:var(--teal-ll)}
+.hero .privacy{margin:18px 0 0;display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:10px 16px;font-size:14px;line-height:1.7;color:#fff}
+.hero .privacy b{font-weight:800}
+.card.priv{border:2px solid var(--teal);background:var(--teal-ll)}
+.card.priv h4{color:var(--teal-d)}
 
 /* hero */
 .hero{background:linear-gradient(160deg,#00807f 0%,#009B9A 55%,#2fb5b4 100%);color:#fff;padding:64px 0 54px}
@@ -186,6 +190,7 @@ footer a{color:var(--mut)}
     <span class="kicker">TECHNICAL REPORT · 2026-12</span>
     <h1>hotline: designing and improving<br>an LLM chat for people harmed by sexual images</h1>
     <p class="lead">This is a technical report on hotline, a web-chat counseling AI operated by PAPS (a Japanese nonprofit). Development started on 2026-11-24, and hotline has been in use in actual counseling work since 2026-12-19 (soft launch). Written for engineers building similar support systems, it covers the architecture, how we evaluate, the breakthroughs that changed quality the most, and what the self-improvement loop achieved, with the numbers we measured.</p>
+    <p class="privacy"><b>Built to protect personal information:</b> no name or contact details needed / consultations are not used to train the AI vendors' models / contact details are masked before anything goes to an external AI / images are blacked out locally before they are read (<a href="#privacy" style="color:#fff">details</a>)</p>
     <div class="links">
       <a href="https://hotline.paps.jp/">Open hotline</a>
       <a class="ghost" href="https://www.paps.jp/">About PAPS</a>
@@ -209,6 +214,17 @@ footer a{color:var(--mut)}
 
     <div class="callout">
       <p><b>Why we built it:</b> Since fiscal 2024, PAPS has received a growing number of requests for help with sextortion involving demands for money (threats that use sexual images as leverage). The volume began to seriously affect support for other cases. hotline is a chat service built to reduce the load on staff. The AI answers even when no counselor is available, so that people seeking help can move forward on their own.</p>
+    </div>
+
+    <div class="card priv" style="margin-top:16px">
+      <h4>How personal information is protected</h4>
+      <ul>
+        <li><b>Anonymous:</b> no name, address, phone number, or email address is needed, and there is no sign-up. We do not use LINE.</li>
+        <li><b>Not used for model training:</b> OpenAI and Anthropic are used through their APIs (business terms), so what we send is not used to train their models. Claude Code, which we use for development, is also set not to allow training.</li>
+        <li><b>Masked and blacked out first:</b> URLs, email addresses, phone numbers, account names, and postal codes are masked before anything is sent to an external AI. Sexual regions of uploaded images are blacked out by a local model before the image is read.</li>
+        <li><b>Data stays on our own server:</b> consultation records live only on a server PAPS manages. No inbound port is open to the server, and the staff screen opens only behind the organization's login.</li>
+        <li><b>Nothing leaves:</b> no consultation text or room numbers appear on this page, in reports, or in commits (<a href="#privacy">Section 7</a>).</li>
+      </ul>
     </div>
 
     <div class="grid2">
@@ -307,23 +323,8 @@ footer a{color:var(--mut)}
     </table>
     <p>How we estimated: at 1,000–2,000 lines per person-month including design and testing, the code alone is 30–60 person-months. Adding knowledge authoring, building and running evaluation scenarios, and research into laws, systems, and support services (about 40 research reports), we arrived at 50–80 person-months. At an average engineer rate of ¥800,000 per person-month, this is about ¥40–64 million.</p>
 
-    <h4>What made 27 days possible: an AI that drafted replies to email consultations</h4>
-    <p>hotline did not start from zero. To reduce staff workload, PAPS had been using AI assistance for replies to email consultations since March 2026. When a consultation email arrives, one button press by staff produces a reply draft.</p>
-    <ol>
-      <li>The AI assigns <b>tags</b> to the email (structured output, choosing only from a fixed set; if the message is short, a "little information" tag is added)</li>
-      <li>Conditions on tag combinations select <b>prewritten answer blocks</b> written by staff (greeting, principles, danger, law, support services, closing)</li>
-      <li>A tag-specific <b>prompt</b> writes the draft from those blocks (wording and expressions of empathy may change, but laws, facts, and numbers must not be invented)</li>
-      <li>Earlier emails from the same case are included, and self-introductions are dropped from the second email on. Staff edit before sending</li>
-    </ol>
-    <p>When we started building hotline (11-23 to 11-24), we exported and imported this system's configuration (36 tags, 43 answer blocks, 75 tag conditions, 3 prompts). The answer blocks were prepared by having AI draft anticipated questions based on past consultations, anonymized and generalized. We did not import the past emails themselves, and hotline is not connected to the email-consultation database.</p>
-    <p>What carried over: the answer material written by staff, the principle of "say only what the material says", and experience with the OpenAI contract and usage. What we changed for chat:</p>
-    <ul>
-      <li>The AI answers directly, instead of drafting for staff</li>
-      <li>Short replies that ask one thing at a time, instead of one long reply</li>
-      <li>Staff grow knowledge as documents and entries, instead of tags and blocks (<a href="#bt1">B1</a>)</li>
-    </ul>
-    <p>The 50–80 person-month estimate does not include these pre-existing parts.</p>
-
+    <h4>Groundwork: an AI for email consultations</h4>
+    <p>Since March 2026, PAPS had used AI to draft replies to email consultations, to reduce the load on staff. hotline started from the answer blocks prepared for it (built from past consultations, anonymized and generalized). The person-month estimate does not include this earlier work.</p>
     <h4>Cost</h4>
     <table class="t">
       <thead><tr><th>Item</th><th>How estimated</th><th class="n">Amount</th></tr></thead>
@@ -697,6 +698,19 @@ footer a{color:var(--mut)}
         </ul>
       </div>
     </div>
+
+        <h3 id="privacy">What reaches the external AI vendors</h3>
+    <p>Writing a reply requires sending the conversation to an external LLM. We send only what is needed, and everything is used under terms where it is not used to train the vendors' models.</p>
+    <table class="t">
+      <thead><tr><th>What is sent</th><th>Before sending</th><th>Training</th><th>Retention at the vendor</th></tr></thead>
+      <tbody>
+        <tr><td>The conversation, to write a reply (OpenAI API)</td><td>Contact details, URLs, account names, etc. are masked</td><td>Not used (API terms)</td><td>Not stored as a conversation; abuse-monitoring logs up to 30 days</td></tr>
+        <tr><td>Web searches of public sites and app how-tos (OpenAI API)</td><td>Only the search question, never the consultation text</td><td>Not used</td><td>Sent with <code>store: false</code>; abuse-monitoring logs up to 30 days</td></tr>
+        <tr><td>Reading uploaded files (Anthropic API)</td><td>Sexual regions of images are blacked out by a local model</td><td>Not used (commercial terms)</td><td>Abuse-monitoring logs up to 30 days</td></tr>
+        <tr><td>The development AI reading finished consultations (Claude Code)</td><td>Read only on the development PC and deleted afterwards</td><td>Not used (training turned off)</td><td>Up to 30 days</td></tr>
+      </tbody>
+    </table>
+    <p class="note">The consultation records themselves (conversations, case notes, uploaded files) exist only on a server PAPS manages, separate from the email-consultation database. Training and retention conditions are based on each vendor's published terms as of December 2026 and on PAPS's settings.</p>
 
     <h3>Protections on the system side</h3>
     <ul>
